@@ -139,6 +139,12 @@ what the Phase-1 reconciliation is designed to arbitrate.
 - 2026-27 draft has not happened yet; both numbers are TBD for us.
 
 ## Decisions made
+- 2026-12-31: WEEK 15 TRANSACTION RULE (commissioner; EVERY season, Week 15
+  ONLY). It is the last regular-season week, so moves close early to stop teams
+  stacking rosters for the playoffs. (1) No Trades or Opens after NOON CENTRAL
+  on Week 15's Sunday (2027-01-03 this season). (2) Before that, a player whose
+  own game has kicked off (Thursday, Saturday) can't be traded away, even
+  though Weeks 1-14 allow it. NOT BUILT YET as of this note; check the code.
 - 2026-10-22: CONFERENCE WEEKS 5-15 (commissioner, from mockups).
   (1) CROSSOVER: the rotation's conference "bye" isn't one — the Blue team on
   bye (same Team # in both conferences) plays the Red one. Stored as an
