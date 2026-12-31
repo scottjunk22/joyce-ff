@@ -93,7 +93,8 @@ settles it. In a 3+ team tie, head-to-head is counted ONCE across the group;
 two left level go to conference record, not back to their own game (Pike
 finished above Hellmann in Week 14 though Hellmann beat Pike). Standings
 columns: W-L, Conf, Conf PF, then PF/PA combined in grey (all games), with the
-tiebreak order spelled out under the tables.
+tiebreak order spelled out under the tables. Up to 1100px wide (phones, tablets)
+PF/PA sits UNDER Conf PF instead: six columns looked scrunched on Scott's phone.
 Q9 schedule STRUCTURE now known (see below); only the 2026-27 FF-week/NFL-week
 offset needs confirming.
 
