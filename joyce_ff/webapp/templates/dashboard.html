@@ -70,6 +70,8 @@
  th,td{padding:6px 8px;text-align:right;white-space:nowrap;font-size:13px;color:var(--text)}
  th:nth-child(2),td:nth-child(2){text-align:left;width:100%}
  th{color:var(--dim);font-size:11px;font-weight:600;border-bottom:1px solid var(--line)}
+ /* Season totals, for interest only: Conf PF beside it is the one that breaks ties. */
+ td.allpts,th.allpts{color:var(--dim)} td.allpts{font-size:12px}
  tbody tr{border-bottom:1px solid var(--line)}
  tr.playoff td:first-child{color:var(--good);font-weight:800}
  .tname{font-weight:400;cursor:pointer;color:var(--bright)}
@@ -311,10 +313,10 @@
 
  <h2>Standings</h2>
  <div class="leagues">
-  <div class="lg blue"><div class="cap">BLUE CONFERENCE</div><div class="tblwrap"><table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>Conf</th><th>PF</th><th>PA</th></tr></thead><tbody id="blue"></tbody></table></div></div>
-  <div class="lg red"><div class="cap">RED CONFERENCE</div><div class="tblwrap"><table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>Conf</th><th>PF</th><th>PA</th></tr></thead><tbody id="red"></tbody></table></div></div>
+  <div class="lg blue"><div class="cap">BLUE CONFERENCE</div><div class="tblwrap"><table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>Conf</th><th>Conf PF</th><th class="allpts">PF/PA</th></tr></thead><tbody id="blue"></tbody></table></div></div>
+  <div class="lg red"><div class="cap">RED CONFERENCE</div><div class="tblwrap"><table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>Conf</th><th>Conf PF</th><th class="allpts">PF/PA</th></tr></thead><tbody id="red"></tbody></table></div></div>
  </div>
- <p class="sub">Click a team for its roster. The <b>Lineup</b> and <b>Trade/Open</b> buttons each ask that team's PIN. <span style="color:var(--good);font-weight:700">Green</span> rank = top 8 → playoffs.</p>
+ <p class="sub">Click a team for its roster. The <b>Lineup</b> and <b>Trade/Open</b> buttons each ask that team's PIN. <span style="color:var(--good);font-weight:700">Green</span> rank = top 8 → playoffs.<br>Ties: head-to-head among the tied teams, then conference record, then <b>Conf PF</b> (points scored in conference games). PF/PA is all games.</p>
 
  <div class="elim" id="elimBox" style="margin-top:22px"></div>
 
@@ -532,7 +534,7 @@ function teamRow(t){
     <span class="acts"><span class="chip" onclick="event.stopPropagation();lineupModal(${t.team_id})">Lineup</span>
     <span class="chip" onclick="event.stopPropagation();txModal(${t.team_id})">Trade/Open</span></span></td>
     <td>${t.wins}-${t.losses}</td><td>${t.conf_wins}-${t.conf_losses}</td>
-    <td>${t.pf.toFixed(0)}</td><td>${t.pa.toFixed(0)}</td></tr>`;
+    <td>${t.conf_pf.toFixed(0)}</td><td class="allpts">${t.pf.toFixed(0)}/${t.pa.toFixed(0)}</td></tr>`;
 }
 function renderStandings(){ $('blue').innerHTML=STATE.standings.BLUE.map(teamRow).join(''); $('red').innerHTML=STATE.standings.RED.map(teamRow).join(''); }
 function renderElim(){
