@@ -104,3 +104,30 @@ def test_a_three_way_tie_pays_whole_cents(db):  # noqa: F811
     progress.mark_finalized(conn, sid, 6)
     (wk6,) = standings.weekly_high_scores(conn, sid)
     assert [w["cents"] for w in wk6["BLUE"]["winners"]] == [333, 333, 333]
+
+
+# --- the last tiebreaker: points in CONFERENCE games (commissioner, 2026-12-31) ---
+
+def test_only_conference_games_count_toward_the_points_tiebreaker(db):  # noqa: F811
+    """Three teams level on wins, head-to-head and conference record. The one
+    with the most points in ALL games loses out to the one with the most in
+    conference games: Weeks 1-4 and the crossover don't count."""
+    conn, sid = db
+    _assign_team_numbers(conn, sid)
+    a, b, c = (_team(conn, sid, "BLUE", n) for n in (1, 2, 3))
+    red = [_team(conn, sid, "RED", n) for n in (1, 2, 3)]
+    game = lambda wk, kind, h, w: conn.execute(
+        "INSERT INTO matchups(season_id,ff_week,kind,home_team_id,away_team_id) VALUES (?,?,?,?,?)",
+        (sid, wk, kind, h, w))
+    conn.execute("DELETE FROM matchups WHERE season_id=?", (sid,))
+    for t, r in zip((a, b, c), red):
+        game(1, "INTERLEAGUE", t, r)                       # each beats a Red team
+        game(8, "INTERLEAGUE", t, r)                       # ...and wins a crossover
+    _scores(conn, sid, 1, {a: 90, b: 20, c: 20, **{r: 1 for r in red}})
+    _scores(conn, sid, 8, {a: 90, b: 20, c: 20, **{r: 1 for r in red}})
+    game(5, "CONFERENCE", a, b); _scores(conn, sid, 5, {a: 30, b: 10})   # a beat b
+    game(6, "CONFERENCE", b, c); _scores(conn, sid, 6, {b: 40, c: 15})   # b beat c
+    game(7, "CONFERENCE", c, a); _scores(conn, sid, 7, {c: 45, a: 11})   # c beat a
+    blue = standings.compute_standings(conn, sid)["BLUE"]
+    top = [(t["team_id"], t["conf_pf"], t["pf"]) for t in blue[:3]]
+    assert top == [(c, 60, 100), (b, 50, 90), (a, 41, 221)]

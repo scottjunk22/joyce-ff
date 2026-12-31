@@ -26,23 +26,23 @@ def _assign_team_numbers(conn, sid):
 # --- ranking / tiebreakers (pure) ---------------------------------------
 
 def test_rank_head_to_head_breaks_tie():
-    ts = [{"team_id": 1, "name": "A", "conf": "BLUE", "wins": 5, "conf_wins": 3, "pf": 100},
-          {"team_id": 2, "name": "B", "conf": "BLUE", "wins": 5, "conf_wins": 2, "pf": 120}]
+    ts = [{"team_id": 1, "name": "A", "conf": "BLUE", "wins": 5, "conf_wins": 3, "conf_pf": 100},
+          {"team_id": 2, "name": "B", "conf": "BLUE", "wins": 5, "conf_wins": 2, "conf_pf": 120}]
     ranked = standings._rank(ts, results=[(1, 2)])          # A beat B head-to-head
     assert [t["team_id"] for t in ranked] == [1, 2]
     assert ranked[0]["seed"] == 1 and ranked[0]["playoffs"] is True
 
 
 def test_rank_falls_through_to_conf_record_then_points():
-    ts = [{"team_id": 1, "name": "A", "conf": "BLUE", "wins": 5, "conf_wins": 2, "pf": 100},
-          {"team_id": 2, "name": "B", "conf": "BLUE", "wins": 5, "conf_wins": 3, "pf": 90}]
+    ts = [{"team_id": 1, "name": "A", "conf": "BLUE", "wins": 5, "conf_wins": 2, "conf_pf": 100},
+          {"team_id": 2, "name": "B", "conf": "BLUE", "wins": 5, "conf_wins": 3, "conf_pf": 90}]
     ranked = standings._rank(ts, results=[])                # no H2H -> conf record wins
     assert [t["team_id"] for t in ranked] == [2, 1]
 
 
 def test_ninth_seed_misses_playoffs():
     ts = [{"team_id": i, "name": f"T{i}", "conf": "BLUE", "wins": 11 - i,
-           "conf_wins": 0, "pf": 0} for i in range(1, 12)]
+           "conf_wins": 0, "conf_pf": 0} for i in range(1, 12)]
     ranked = standings._rank(ts, results=[])
     assert ranked[7]["playoffs"] is True       # seed 8
     assert ranked[8]["playoffs"] is False      # seed 9

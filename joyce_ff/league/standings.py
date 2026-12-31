@@ -4,8 +4,9 @@ Matchups, standings (with the real tiebreaker chain), and the elimination pool.
 All pure DB logic — no network — so it's fully testable.
 
 Playoff seeding: top 8 per conference by overall record; tiebreak
-head-to-head -> conference record -> conference points -> coin flip (we use a
-deterministic name order as the stand-in for the coin flip).
+head-to-head -> conference record -> points scored in conference games. Nothing
+after that (commissioner, 2026-12-31): teams level on all three keep no
+meaningful order, and he settles it.
 """
 
 from __future__ import annotations
@@ -72,7 +73,8 @@ def generate_matchups(conn, season_id: int) -> int:
 def _blank(team) -> dict:
     return {"team_id": team["id"], "name": team["name"], "conf": team["conf"],
             "wins": 0, "losses": 0, "ties": 0, "conf_wins": 0, "conf_losses": 0,
-            "pf": 0.0, "pa": 0.0}
+            "pf": 0.0, "pa": 0.0,
+            "conf_pf": 0.0}          # points in conference games only: the last tiebreaker
 
 
 # A week still being played is flagged IN PROGRESS (progress.py): its running
@@ -116,6 +118,8 @@ def compute_standings(conn, season_id: int, through_week: int | None = None) -> 
         stats[h]["pf"] += hs; stats[h]["pa"] += as_
         stats[a]["pf"] += as_; stats[a]["pa"] += hs
         conf_game = m["kind"] == "CONFERENCE"
+        if conf_game:                       # not Weeks 1-4, not the crossover
+            stats[h]["conf_pf"] += hs; stats[a]["conf_pf"] += as_
         # A tie on points is broken by DEF/ST net yards allowed (tiebreak.py).
         # One only the commissioner can settle stays off both records until he
         # does — there are no ties in the W-L column.
@@ -135,8 +139,8 @@ def compute_standings(conn, season_id: int, through_week: int | None = None) -> 
 
 
 def _rank(teamstats: list[dict], results: list[tuple]) -> list[dict]:
-    """Sort a conference by wins, breaking ties H2H -> conf record -> PF ->
-    name (coin-flip stand-in). Assigns 1-based seed."""
+    """Sort a conference by wins, breaking ties H2H -> conf record -> points in
+    conference games (commissioner, 2026-12-31). Assigns 1-based seed."""
     teamstats.sort(key=lambda t: -t["wins"])
     ranked = []
     for _wins, grp in groupby(teamstats, key=lambda t: t["wins"]):
@@ -147,7 +151,7 @@ def _rank(teamstats: list[dict], results: list[tuple]) -> list[dict]:
             for w, l in results:
                 if w in ids and l in ids:
                     h2h[w] += 1
-            grp.sort(key=lambda t: (-h2h[t["team_id"]], -t["conf_wins"], -t["pf"], t["name"]))
+            grp.sort(key=lambda t: (-h2h[t["team_id"]], -t["conf_wins"], -t["conf_pf"]))
         ranked.extend(grp)
     for seed, t in enumerate(ranked, 1):
         t["seed"] = seed

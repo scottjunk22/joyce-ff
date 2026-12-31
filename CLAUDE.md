@@ -84,12 +84,14 @@ Q4 (1pt/50yds beyond 450 passing ✓), Q5 (DEF/ST gets ST pts; duplicate pts
 across owners ✓), Q6 (draft order ✓, card-draw table in joyce_ff/draft),
 Q7 (waivers ✓), Q8 (no trades ✓), Q10 (team = OT Blitz ✓).
 Still open: our draft SLOT for 2026-27 (the Spades card, drawn on draft day).
-Still open (2026-09-24, Scott to confirm with dad): the STANDINGS tiebreak's 4th
-step. The rulebook says "total conf pts"; standings._rank uses total POINTS FOR
-(all games, interleague weeks 1-4 included). Order today: wins > head-to-head >
-conference record > points for > team name (a deterministic stand-in for the
-rulebook's coin flip, which can't be recomputed on every page load). Only fires
-when the first three are all level. Leave as is until he says.
+Answered 2026-12-31: the STANDINGS tiebreak. Wins > head-to-head among ALL the
+tied teams > conference record (crossover not counted) > points scored in
+CONFERENCE GAMES ONLY (standings conf_pf; it used to be all games). NOTHING
+after that: Scott had the alphabetical coin-flip stand-in removed, so teams
+level on all three come out in no meaningful order and the commissioner
+settles it. In a 3+ team tie, head-to-head is counted ONCE across the group;
+two left level go to conference record, not back to their own game (Pike
+finished above Hellmann in Week 14 though Hellmann beat Pike).
 Q9 schedule STRUCTURE now known (see below); only the 2026-27 FF-week/NFL-week
 offset needs confirming.
 
