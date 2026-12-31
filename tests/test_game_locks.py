@@ -1158,3 +1158,55 @@ def test_a_locked_unit_cant_be_benched_because_its_club_starts_elsewhere(lg):
     conn.commit()                                                       # KC at C, K and DEF/ST, all locked
     with pytest.raises(repo.RuleError, match="games have already started"):
         repo.set_lineup(conn, sid, otb, 4, units("T3") + rest, locked_refs={"KC"})
+
+
+
+# --- Week 15 closes early (commissioner, 2026-12-31) ------------------------------
+
+def _week15(lg, monkeypatch):
+    """Week 15's Sunday is Jan 3, 2027. w1-w3 start, w4 sits."""
+    import datetime as _d
+    conn, sid, otb = lg
+    monkeypatch.setattr(progress, "_week_sunday", lambda *a: _d.date(2027, 1, 3))
+    for wk in (14, 15):
+        _set(conn, sid, otb, wk, ["r1", "r2"], ["w1", "w2", "w3"])
+    at = lambda d, h, m=0: _d.datetime(2027, 1, d, h, m, tzinfo=progress.CT)
+    return conn, sid, otb, at
+
+
+def test_week_15_moves_close_sunday_noon_for_managers_only(lg, monkeypatch):
+    conn, sid, otb, at = _week15(lg, monkeypatch)
+    with pytest.raises(repo.RuleError, match="Trades and Opens are closed.*Sunday, January 3 at noon Central"):
+        repo.do_trade(conn, sid, otb, "R", "w4", "fa_r", 15, locked_refs=set(), now=at(3, 12))
+    conn.execute("UPDATE nfl_teams SET bye_ff_week=15 WHERE abbr='T1'")
+    conn.commit()
+    with pytest.raises(repo.RuleError, match="Trades and Opens are closed"):
+        repo.do_open(conn, sid, otb, "RB", "r1", "fa_rb", 15, locked_refs=set(), now=at(5, 9))
+    assert repo.closing_week(conn, sid, 15, at(3, 11, 59))["closed"] is False
+    assert repo.closing_week(conn, sid, 14, at(3, 12)) is None
+    repo.do_trade(conn, sid, otb, "R", "w4", "fa_r", 15, locked_refs=set(), now=at(3, 11, 59))
+    repo.do_open(conn, sid, otb, "RB", "r1", "fa_rb", 15, locked_refs=None, now=at(3, 13))   # commissioner
+
+
+def test_week_15_a_player_who_has_kicked_off_cannot_be_traded_away(lg, monkeypatch):
+    conn, sid, otb, at = _week15(lg, monkeypatch)
+    for out in ("w3", "w4"):                                             # starter, bench
+        with pytest.raises(repo.RuleError, match=f"{out}'s game has started, so he can't be traded away"):
+            repo.do_trade(conn, sid, otb, "R", out, "fa_r", 15, locked_refs={out}, now=at(2, 9))
+    repo.do_trade(conn, sid, otb, "R", "w4", "fa_r", 14, locked_refs={"w4"}, now=at(2, 9))   # any other week
+
+
+def test_week_15_a_player_who_has_played_can_only_replace_a_bench_player(lg, monkeypatch):
+    conn, sid, otb, at = _week15(lg, monkeypatch)
+    with pytest.raises(repo.RuleError, match="can only replace a player on your bench. w3 is in your Week 15"):
+        repo.do_trade(conn, sid, otb, "R", "w3", "fa_r", 15, locked_refs={"fa_r"}, now=at(2, 9))
+    with pytest.raises(repo.RuleError, match="bench. PIT DEF/ST is in your Week 15 lineup"):
+        repo.do_trade(conn, sid, otb, "DEF/ST", "PIT", "T8", 15, locked_refs={"T8"}, now=at(2, 9))
+    repo.do_trade(conn, sid, otb, "R", "w4", "fa_r", 15, locked_refs={"fa_r"}, now=at(2, 9))
+    assert _got(conn, sid, otb, 15)[1] == {"w1", "w2", "w3"}                 # lineup untouched
+
+
+def test_week_15_a_starter_can_still_be_traded_for_someone_who_has_not_played(lg, monkeypatch):
+    conn, sid, otb, at = _week15(lg, monkeypatch)
+    repo.do_trade(conn, sid, otb, "R", "w3", "fa_r", 15, locked_refs=set(), now=at(2, 9))
+    assert _got(conn, sid, otb, 15)[1] == {"w1", "w2", "fa_r"}

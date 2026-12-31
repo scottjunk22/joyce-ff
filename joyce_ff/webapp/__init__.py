@@ -929,6 +929,7 @@ def create_app(db_path: str | None = None) -> Flask:
         return jsonify(name=row["name"], managers=row["manager_names"], last_week=last_wk,
                        roster=roster, fees=fees, history=hist, payments=pays, opens=opens,
                        traded_out=traded_out, open_weeks=open_wks,
+                       closing_week=repo.closing_week(conn, sid, wk),
                        box=box, carried_from=carried["cf"], carry_note=carried["cn"],
                        lineup_notice=progress.lineup_notice(conn, sid, wk, team_id),
                        bye_flex=repo.bye_flex(conn, sid, team_id, wk),

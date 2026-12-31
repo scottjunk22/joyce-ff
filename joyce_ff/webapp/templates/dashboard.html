@@ -989,7 +989,7 @@ async function submitLineup(){ const starters=[...LU.sel].map(k=>{const j=k.inde
 let TX={};
 async function txModal(id){
   const d=await (await fetch(`/api/team/${id}/detail?week=${LW}&season=${SEASON}`)).json();   // byes for the week being acted on
-  TX={team:id,teamName:d.name,roster:d.roster,out:null,outPos:null,outName:'',outBye:false,openWeek:null,
+  TX={team:id,teamName:d.name,roster:d.roster,closing:d.closing_week||null,out:null,outPos:null,outName:'',outBye:false,openWeek:null,
       in:null,inName:'',mode:'trade',avail:[],filter:'',step:'build',pc:''};
   openM('<div id="txbody"></div>'); renderTxBuild();
 }
@@ -1046,11 +1046,16 @@ function renderTxBuild(){ if(TX.step==='review')return renderTxReview();
   // the top when you picked someone from further down — Scott, 2026-09-17).
   const modal=document.querySelector('.modal'), keep=modal?modal.scrollTop:0;
   const lists=[...document.querySelectorAll('#txbody .plist')].map(el=>el.scrollTop);
-  const openOk=TX.out&&TX.outBye;
-  const rosterList=TX.roster.map(r=>`<div class="pl ${TX.out===r.asset_ref&&TX.outPos===r.slot?'sel':''}" onclick='pickOut(${JSON.stringify(r.asset_ref)},${JSON.stringify(r.slot)},${r.bye_week||0})'><span><span class="pos">${r.slot}</span>${r.name}${r.kind==='PLAYER'&&r.team?` <span class="team">${r.team}</span>`:''}${r.bye_week?` <span class="tag-bye${r.bye_week===LW?'':' next'}">BYE Wk ${r.bye_week}</span>`:''}</span></div>`).join('');
+  const openOk=TX.out&&TX.outBye, cwOn=!!TX.closing;
+  const rosterList=TX.roster.map(r=>`<div class="pl ${TX.out===r.asset_ref&&TX.outPos===r.slot?'sel':''}" onclick='pickOut(${JSON.stringify(r.asset_ref)},${JSON.stringify(r.slot)},${r.bye_week||0})'><span><span class="pos">${r.slot}</span>${r.name}${r.kind==='PLAYER'&&r.team?` <span class="team">${r.team}</span>`:''}${r.bye_week?` <span class="tag-bye${r.bye_week===LW?'':' next'}">BYE Wk ${r.bye_week}</span>`:''}</span>${cwOn&&STARTED.includes(r.game_state)?'<span class="sub" title="his game has started">locked</span>':''}</div>`).join('');
+  // The last regular-season week closes early (commissioner, 2026-12-31). The
+  // server enforces it; this says so before anyone picks a player.
+  const cw=TX.closing, closing=!cw?'':cw.closed
+    ? `<div class="lban warn">${TRI}<span><b>Trades and Opens are closed.</b> Week ${LW} is the last week of the regular season, and moves ended ${cw.when}.</span></div>`
+    : `<div class="lban warn">${TRI}<span><b>Trades and Opens close ${cw.when}.</b> Until then, a player whose game has started can't be traded away, and one picked up after his game started can only replace a player on your bench.</span></div>`;
   const hint=TX.out?(TX.outBye?`<div class="txhint">💡 ${TX.outName} is on bye in <b>Week ${TX.openWeek}</b> — most managers <b>Open</b> (rent) a bye player rather than Trade him away. An Open here is for Week ${TX.openWeek}.</div>`:`<div class="sub" style="margin-top:8px">Open is unavailable — ${TX.outName} isn't on bye ${(TX.roster.some(x=>x.bye_week&&x.bye_week!==LW))?'this week or next':'this week'}, so only Trade applies.</div>`):'';
   $('txbody').innerHTML=`<h3>${TX.teamName} — Move a player</h3>
-    ${TX.err?`<div class="txerr" id="txerr">⚠ ${TX.err}</div>`:''}
+    ${TX.err?`<div class="txerr" id="txerr">⚠ ${TX.err}</div>`:''}${closing}
     <div class="txseg">
       <div class="txmode t ${TX.mode==='trade'?'on':''}" onclick="txSetMode('trade')"><div class="t1">⇄ Trade</div><div class="t2">permanent · can't undo</div></div>
       <div class="txmode o ${TX.mode==='open'?'on':''} ${openOk?'':'dis'}" onclick="txSetMode('open')"><div class="t1">＋ Open</div><div class="t2">${TX.out?(TX.outBye?'1-week rental · Week '+TX.openWeek:'bye players only'):'1-week rental'}</div></div>

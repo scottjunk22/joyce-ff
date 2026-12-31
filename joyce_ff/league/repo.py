@@ -18,6 +18,7 @@ POS_TO_NFL = {"RB": ("RB",), "R": ("WR", "TE")}   # R = WR + TE
 FEE_CENTS = 200          # per transaction, once the free ones are used up
 ENTRY_FEE_CENTS = 8000   # $80 season entry fee, owed by every team
 FREE_TRADES = 5          # trades + opens combined that are free (in the entry fee)
+CLOSING_WEEK = 15        # last regular-season week: moves close early (_closing_week_check)
 
 # Legal weekly skill compositions -> required bye condition (or None).
 #   (nRB, nR): the count of started RB and R
@@ -531,6 +532,59 @@ def _ct_when(t: datetime) -> str:
     return f"{c.strftime('%a')} at {c.hour % 12 or 12}:{c.minute:02d} {'AM' if c.hour < 12 else 'PM'}"
 
 
+def closing_week(conn, season_id, ff_week, now=None) -> dict | None:
+    """{"closed", "when"} in the last regular-season week, None in any other.
+    Trades and Opens close at noon Central on that week's Sunday, so nobody
+    stacks a roster for the playoffs (commissioner, 2026-12-31; every season).
+    They stay closed: the lineup week never moves past it."""
+    if ff_week != CLOSING_WEEK:
+        return None
+    from datetime import time
+
+    from . import progress
+    sunday = progress._week_sunday(conn, season_id, ff_week)
+    if sunday is None:                              # kickoffs not loaded yet
+        return None
+    noon = datetime.combine(sunday, time(12), progress.CT)
+    return {"closed": (now or datetime.now(timezone.utc)) >= noon,
+            "when": f"{noon:%A, %B} {noon.day} at noon Central"}
+
+
+def _closing_week_check(conn, season_id, team_id, ff_week, position, out_ref, in_ref,
+                        locked_refs, now=None) -> None:
+    """The last regular-season week's extra rules for a manager's move
+    (commissioner, 2026-12-31). The commissioner himself is exempt (locked_refs
+    None), so a move phoned in on time can still be entered.
+
+      * nothing after noon Central on Sunday;
+      * a player whose game has kicked off can't be traded away, starter or bench;
+      * a player who has ALREADY kicked off may be picked up, but only for a
+        BENCH player: the one going out can't be in the week's lineup."""
+    if locked_refs is None or ff_week != CLOSING_WEEK:
+        return
+    week = closing_week(conn, season_id, ff_week, now)
+    if week and week["closed"]:
+        raise RuleError(f"Trades and Opens are closed. Week {ff_week} is the last week of the regular "
+                        f"season, and moves ended {week['when']}")
+    kind = _kind_for(position)
+    label = lambda ref: _asset_label(conn, season_id, kind, ref, position)
+    he = "he" if kind == "PLAYER" else "it"
+    if out_ref in locked_refs:
+        raise RuleError(f"{label(out_ref)}'s game has started, so {he} can't be traded away in "
+                        f"Week {ff_week}, the last week of the regular season")
+    if in_ref not in locked_refs:
+        return
+    lineup = {(r["roster_slot"], r["asset_ref"]) for r in conn.execute(
+        "SELECT roster_slot, asset_ref FROM weekly_lineups WHERE season_id=? AND team_id=? AND ff_week=?",
+        (season_id, team_id, ff_week))}
+    if not lineup:
+        raise RuleError(f"{label(in_ref)}'s game has started, so {he} can only replace a player on your "
+                        f"bench. Submit your Week {ff_week} lineup first, then make the trade")
+    if (position, out_ref) in lineup:
+        raise RuleError(f"{label(in_ref)}'s game has started, so {he} can only replace a player on your "
+                        f"bench. {label(out_ref)} is in your Week {ff_week} lineup")
+
+
 def do_trade(conn, season_id, team_id, position, out_ref, in_ref, ff_week,
              actor=None, locked_refs=None, notes: list | None = None, now=None,
              lineup_locked_refs=None) -> int:
@@ -549,6 +603,8 @@ def do_trade(conn, season_id, team_id, position, out_ref, in_ref, ff_week,
         out = _find_on_roster(conn, team_id, position, out_ref)
         if not out:
             raise RuleError("you don't own that player at that position")
+        _closing_week_check(conn, season_id, team_id, ff_week, position, out_ref, in_ref,
+                            locked_refs, now)
         back = recently_traded_away(conn, season_id, team_id, now).get((position, in_ref))
         if back:
             who = _asset_label(conn, season_id, _kind_for(position), in_ref, position)
@@ -613,6 +669,8 @@ def do_open(conn, season_id, team_id, position, out_ref, in_ref, ff_week,
         out = _find_on_roster(conn, team_id, position, out_ref)
         if not out:
             raise RuleError("you don't own that player at that position")
+        _closing_week_check(conn, season_id, team_id, ff_week, position, out_ref, in_ref,
+                            locked_refs, now)
         if not is_on_bye(conn, season_id, out["asset_kind"], out_ref, ff_week):
             raise RuleError("Open is only allowed to cover a player on his NFL bye that week")
         # The same Open twice is a second press of Confirm, never a second

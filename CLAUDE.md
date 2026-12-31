@@ -143,8 +143,15 @@ what the Phase-1 reconciliation is designed to arbitrate.
   ONLY). It is the last regular-season week, so moves close early to stop teams
   stacking rosters for the playoffs. (1) No Trades or Opens after NOON CENTRAL
   on Week 15's Sunday (2027-01-03 this season). (2) Before that, a player whose
-  own game has kicked off (Thursday, Saturday) can't be traded away, even
-  though Weeks 1-14 allow it. NOT BUILT YET as of this note; check the code.
+  own game has kicked off (Thursday, Saturday) can't be traded away, starter or
+  bench, even though Weeks 1-14 allow it. (3) A player who has ALREADY kicked
+  off may be picked up, but only for a BENCH player (not in the Week 15 lineup)
+  whose own game hasn't started; so at most one RB and one receiver per team,
+  and never a unit. A pickup made before kickoff needn't be started. Lineups are
+  unaffected. The commissioner is exempt. repo._closing_week_check +
+  closing_week (CLOSING_WEEK=15); banner on the move screen. Moves STAY closed
+  after that Sunday until Scott says: the lineup week never leaves 15, so
+  whatever adds playoff weeks must decide about moves on purpose.
 - 2026-10-22: CONFERENCE WEEKS 5-15 (commissioner, from mockups).
   (1) CROSSOVER: the rotation's conference "bye" isn't one — the Blue team on
   bye (same Team # in both conferences) plays the Red one. Stored as an
