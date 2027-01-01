@@ -144,8 +144,9 @@ what the Phase-1 reconciliation is designed to arbitrate.
   due" tag by the name in the standings (everyone sees it) and "Your $80 entry
   fee hasn't been received. Please pay the Commissioner." atop that team's Set
   Lineup and Trade/Open. ENTRY FEE ONLY, never move fees; a part payment shows
-  the rest. Not for the Mooners (Dad's own team, ENTRY_DUE_EXEMPT), a past
-  season, or Week 1. No deadline. repo.entry_due_cents.
+  the rest. Starts in WEEK 14, every season
+  (ENTRY_DUE_FROM_WEEK). Not for the Mooners (Dad's own team, ENTRY_DUE_EXEMPT)
+  or a past season. No deadline. repo.entry_due_cents.
 - 2026-12-31: WEEK 15 TRANSACTION RULE (commissioner; EVERY season, Week 15
   ONLY). It is the last regular-season week, so moves close early to stop teams
   stacking rosters for the playoffs. (1) No Trades or Opens after NOON CENTRAL

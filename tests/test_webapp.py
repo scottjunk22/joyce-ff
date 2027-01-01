@@ -509,18 +509,18 @@ def test_a_weekly_high_score_shows_on_the_card_and_goes_against_the_account(clie
 
 def test_the_entry_fee_reminder_shows_until_it_is_paid(client, monkeypatch):
     """"$80 due" in the standings and a notice in Set Lineup: entry fee only,
-    never the commissioner's own team, and not in Week 1 (2026-12-31)."""
+    never the commissioner's own team, from Week 14 on (2026-12-31)."""
     from joyce_ff.league import progress, repo
-    week = {"n": 2}
+    week = {"n": 14}
     monkeypatch.setattr(progress, "lineup_week", lambda *a, **k: week["n"])
     conn = schema.connect(client.dbpath)
     sid = conn.execute("SELECT id FROM seasons ORDER BY id DESC LIMIT 1").fetchone()["id"]
     due = lambda: repo.entry_due_cents(conn, client.otb)
     assert due() == 8000
     assert client.get(f"/api/team/{client.otb}/detail").get_json()["fees"]["entry_due_cents"] == 8000
-    week["n"] = 1
+    week["n"] = 13
     assert due() == 0
-    week["n"] = 2
+    week["n"] = 14
     repo.record_payment(conn, sid, client.otb, 5000)
     assert due() == 3000
     repo.record_payment(conn, sid, client.otb, 3000)
