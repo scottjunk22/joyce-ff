@@ -1574,11 +1574,11 @@ async function runCurrent(){ const j=await apost('/api/admin/run-current',{}); i
   if(j.note) p.push(j.note);
   alert(p.join('\n\n')||'Nothing to update right now.'); load(VIEW, SEASON); }
 /* ONE WEEK ONLY (Scott, 2026-12-31): all 11 Blue teams are still alive going
-   into the last week, so say so when the site opens. 30 seconds, then it goes;
+   into the last week, so say so when the site opens. 40 seconds, then it goes;
    once a day per browser; gone for good at Sunday noon Central, when games start
    deciding it. The details live in an announcement the button scrolls to, so the
    button shows only while that announcement does. Add ?race=1 to see it again. */
-const RACE_END=Date.parse('2027-01-03T12:00:00-06:00'), RACE_SECS=30;
+const RACE_END=Date.parse('2027-01-03T12:00:00-06:00'), RACE_SECS=40;
 function raceMaybe(){
   const again=/[?&]race=1\b/.test(location.search);
   if(Date.now()>=RACE_END||!STATE||!STATE.season||LW!==15||/^\/dark/.test(location.pathname)||$('mb').classList.contains('show')) return;
