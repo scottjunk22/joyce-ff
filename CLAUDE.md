@@ -139,6 +139,13 @@ what the Phase-1 reconciliation is designed to arbitrate.
 - 2026-27 draft has not happened yet; both numbers are TBD for us.
 
 ## Decisions made
+- 2026-12-31: BLUE RACE POP-UP, WEEK 15 OF 2026-27 ONLY (Scott, from mockups):
+  "11 teams. 8 playoff spots. 1 week left." with teams by W-L record, when the
+  site opens. 30 seconds (counted only while the tab is in front) or closed by
+  hand; once a day per browser; ends by itself Sunday 2027-01-03 noon Central.
+  Its button scrolls to the "Who Needs What" announcement and is hidden if that
+  isn't posted. ?race=1 shows it again. All in dashboard.html (raceMaybe, .race);
+  safe to delete after that Sunday.
 - 2026-12-31: ENTRY FEE REMINDER (Scott; his dad's announcement naming who owed
   had slipped below the two that show). Until $80 is recorded: an amber "$80
   due" tag by the name in the standings (everyone sees it) and "Your $80 entry

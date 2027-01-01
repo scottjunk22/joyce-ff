@@ -51,6 +51,22 @@
  .lflag{cursor:pointer;text-decoration:underline dotted}
  .earlyban{margin:0 0 10px}.elink{color:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
  .cnote{font-size:11px;color:var(--dim);padding:4px 10px}
+ /* One-week Blue race pop-up (raceMaybe). */
+ .race{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+ .race .rp{background:var(--panel);border:1px solid var(--blue);border-radius:16px;max-width:370px;width:100%;max-height:92vh;max-height:92dvh;overflow:auto;outline:0}
+ .race .ri{padding:13px 18px 14px;text-align:center}
+ .race .rt{display:flex;justify-content:space-between;align-items:center;color:var(--blue);font-weight:800;font-size:12.5px;letter-spacing:.05em}
+ .race .rx{background:none;border:0;color:var(--dim);font-size:25px;line-height:1;padding:4px 8px;margin:-4px -8px;cursor:pointer}
+ .race .rb{font-size:24px;font-weight:800;line-height:1.25;color:var(--bright);margin:8px 0 5px}
+ .race .rs{color:var(--dim);font-size:13.5px;line-height:1.45}
+ .race table{margin:13px 0}.race th,.race td{text-align:left;white-space:normal;padding:8px 0;vertical-align:top;font-size:13px;line-height:1.4}
+ .race th{font-size:11px;padding:0 0 5px}.race th:first-child,.race td:first-child{white-space:nowrap;padding-right:18px}
+ .race td:first-child{font-size:17px;font-weight:800;color:var(--blue)}
+ .race .rg{display:block;width:100%;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-size:14.5px;font-weight:700;margin-top:13px;cursor:pointer}
+ @media(prefers-color-scheme:dark){.race .rg{color:#08101d}}
+ .race .rn{color:var(--dim);font-size:12px;margin-top:6px}.race .rc{color:var(--dim);font-size:12px;margin-top:10px}
+ .race .rbar{height:4px;background:var(--panel2)}.race .rbar div{height:4px;background:var(--blue);width:100%}
+ .ann.flash{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue)}
  .duetag{font-size:10.5px;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 55%,var(--line));
    border-radius:999px;padding:0 6px;margin-left:1px;white-space:nowrap;font-weight:600}
  .hstag{font-size:10px;color:var(--good);border:1px solid color-mix(in srgb,var(--good) 55%,var(--line));
@@ -1557,5 +1573,49 @@ async function runCurrent(){ const j=await apost('/api/admin/run-current',{}); i
   if(going.length) p.push(`${wk(going)} up to date. Some games are still to be played, so scores will keep filling in as they finish.`);
   if(j.note) p.push(j.note);
   alert(p.join('\n\n')||'Nothing to update right now.'); load(VIEW, SEASON); }
-load();
+/* ONE WEEK ONLY (Scott, 2026-12-31): all 11 Blue teams are still alive going
+   into the last week, so say so when the site opens. 30 seconds, then it goes;
+   once a day per browser; gone for good at Sunday noon Central, when games start
+   deciding it. The details live in an announcement the button scrolls to, so the
+   button shows only while that announcement does. Add ?race=1 to see it again. */
+const RACE_END=Date.parse('2027-01-03T12:00:00-06:00'), RACE_SECS=30;
+function raceMaybe(){
+  const again=/[?&]race=1\b/.test(location.search);
+  if(Date.now()>=RACE_END||!STATE||!STATE.season||LW!==15||/^\/dark/.test(location.pathname)||$('mb').classList.contains('show')) return;
+  const day='blueRace:'+new Date().toLocaleDateString('en-US',{timeZone:'America/Chicago'});
+  try{ if(!again&&localStorage.getItem(day)) return; localStorage.setItem(day,'1'); }catch(e){}
+  const B=STATE.standings.BLUE, tiers=[];
+  B.forEach(t=>{ const r=`${t.wins}-${t.losses}`, last=tiers[tiers.length-1]; last&&last.r===r?last.n.push(t.name):tiers.push({r,n:[t.name]}); });
+  const a=B[0], z=B[B.length-1], back=((a.wins-z.wins)+(z.losses-a.losses))/2;
+  const ann=(STATE.announcements||[]).findIndex(x=>/who needs what/i.test(x.title||''));
+  const el=document.createElement('div'); el.className='race';
+  el.innerHTML=`<div class="rp" role="dialog" aria-modal="true" aria-label="Blue Conference playoff race" tabindex="-1"><div class="ri">
+      <div class="rt"><span>BLUE CONFERENCE</span><button class="rx" aria-label="Close">×</button></div>
+      <div class="rb">${B.length} teams.<br>8 playoff spots.<br>1 week left.</div>
+      <div class="rs">Every Blue team can still make the playoffs.</div>
+      <table><thead><tr><th>W-L record</th><th>Teams</th></tr></thead><tbody>${tiers.map(t=>`<tr><td>${t.r}</td><td>${t.n.map(escH).join(', ')}</td></tr>`).join('')}</tbody></table>
+      <div class="rs">Just ${back} games separate first from last.</div>
+      ${ann<0?'':`<button class="rg">See what each team needs</button><div class="rn">It's in Announcements, below the scoreboard</div>`}
+      <div class="rc">Closes in <span>${RACE_SECS}</span> seconds</div></div><div class="rbar"><div></div></div></div>`;
+  document.body.appendChild(el);
+  let left=RACE_SECS*1000, was=Date.now();
+  const close=()=>{ clearInterval(tick); document.removeEventListener('keydown',key); el.remove(); };
+  const key=e=>{ if(e.key==='Escape') close(); };
+  // Counts only while the page is in front of him, so he doesn't miss it in another tab.
+  const tick=setInterval(()=>{ const now=Date.now(); if(!document.hidden) left-=now-was; was=now;
+    if(left<=0) return close();
+    el.querySelector('.rc span').textContent=Math.ceil(left/1000);
+    el.querySelector('.rbar div').style.width=(left/RACE_SECS/10)+'%'; },250);
+  document.addEventListener('keydown',key);
+  el.addEventListener('click',e=>{ if(e.target===el) close(); });
+  el.querySelector('.rx').onclick=close;
+  const go=el.querySelector('.rg');
+  if(go) go.onclick=()=>{ close();
+    if(ann>=ANN_SHOWN&&!ANN_ALL){ ANN_ALL=true; renderAnnouncements(); }
+    const c=document.querySelectorAll('#annBox .ann')[ann]; if(!c) return;
+    c.style.scrollMarginTop='14px'; c.scrollIntoView({block:'start'});
+    c.classList.add('flash'); setTimeout(()=>c.classList.remove('flash'),2500); };
+  el.querySelector('.rp').focus({preventScroll:true});
+}
+load().then(raceMaybe);
 </script></body></html>
