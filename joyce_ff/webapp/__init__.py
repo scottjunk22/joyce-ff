@@ -18,8 +18,9 @@ from pathlib import Path
 
 from flask import Flask, g, jsonify, redirect, render_template, request
 
-from ..league import (announcements, auth, display, progress, repo, runner, schema, score_checks,
-                      scoring, tiebreak, titles)
+from ..league import (announcements, auth, display, playoffs, progress, repo, runner, schema,
+                      score_checks, scoring, tiebreak, titles)
+from ..schedule import postseason
 from ..scoring import rules
 from ..league import standings as st
 
@@ -157,6 +158,26 @@ def create_app(db_path: str | None = None) -> Flask:
         body = request.get_json(silent=True) or {}
         return int(body.get("week") or request.values.get("week") or default)
 
+    def _ann_season(conn, sid, wk=None):
+        """Whose announcements a page shows: that season's playoff notes on a
+        playoff round, the regular ones everywhere else (Scott, 2026-12-31).
+        Without a week, the phase the league is in now — what a new post is."""
+        wk = progress.lineup_week(conn, sid) if wk is None else wk
+        return sid if postseason.is_round(wk) else None
+
+    def _seed_order(conn, sid, stand):
+        """Put final standings in the order the playoffs were seeded: the
+        commissioner may have settled a dead tie, and a later stat correction
+        doesn't reorder a playoff already under way."""
+        sd = playoffs.seeds(conn, sid)
+        if not sd:
+            return
+        for cc in ("BLUE", "RED"):
+            stand[cc].sort(key=lambda t: sd[t["team_id"]]["seed"])
+            for t in stand[cc]:
+                t["seed"] = sd[t["team_id"]]["seed"]
+                t["playoffs"] = t["seed"] <= playoffs.TEAMS_IN
+
     # ---- pages ----
     @app.get("/")
     def dashboard():
@@ -194,6 +215,8 @@ def create_app(db_path: str | None = None) -> Flask:
         sid = s["id"]
         wk = progress.lineup_week(conn, sid)
         stand = st.compute_standings(conn, sid, progress.scoreboard_week(conn, sid))
+        if postseason.is_round(wk):
+            _seed_order(conn, sid, stand)
         rank = {t["team_id"]: t for cc in ("BLUE", "RED") for t in stand[cc]}
         crowns = titles.for_season(conn, sid)
         byes = {r["abbr"] for r in conn.execute(
@@ -206,6 +229,14 @@ def create_app(db_path: str | None = None) -> Flask:
             opens.setdefault((t["team_id"], t["position"], t["out_asset_ref"]), []).append({
                 "ref": t["in_asset_ref"], "team": display.team(in_team) if in_team else None,
                 "name": _dname(conn, sid, t["in_asset_kind"], t["in_asset_ref"])})
+        # In the playoffs, a conference shows its drafted rosters once they're
+        # posted; until then, the rosters it finished the regular season with.
+        drafted, round_teams = set(), set()
+        if postseason.is_round(wk):
+            for pool_ in playoffs.pools(wk):
+                if playoffs.is_posted(conn, sid, wk, pool_):
+                    drafted |= {"BLUE", "RED"} if pool_ == "SB" else {pool_}
+            round_teams = {t for g_ in playoffs.matchups(conn, sid, wk) for t in g_}
         confs = {"BLUE": [], "RED": []}
         # Team # order, not alphabetical: it's the number each manager drew on
         # draft day and the thing that sets his schedule, so the page that shows
@@ -215,8 +246,11 @@ def create_app(db_path: str | None = None) -> Flask:
                                  "JOIN conferences c ON c.id=t.conference_id WHERE t.season_id=? "
                                  "ORDER BY COALESCE(t.team_number, 99), t.name COLLATE NOCASE",
                                  (sid,)):
+            if team["code"] in drafted and team["id"] not in round_teams:
+                continue
             players = []
-            for e in repo.current_roster(conn, team["id"]):
+            for e in (_round_roster(conn, sid, wk, team["id"]) if team["code"] in drafted
+                      else repo.current_roster(conn, team["id"])):
                 club = _asset_team(conn, sid, e["asset_kind"], e["asset_ref"])
                 players.append({
                     "slot": e["roster_slot"], "ref": e["asset_ref"], "kind": e["asset_kind"],
@@ -229,6 +263,7 @@ def create_app(db_path: str | None = None) -> Flask:
                     "team": display.team(club) if (club and e["asset_kind"] == "PLAYER") else None,
                     "bye": club in byes,
                     "new": e["acquired_via"] == "TRADE" and e["acquired_ff_week"] == wk,
+                    "kept": bool(e.get("kept")),
                     "opens": opens.get((team["id"], e["roster_slot"], e["asset_ref"]), [])})
             r = rank.get(team["id"], {})
             confs.setdefault(team["code"], []).append({
@@ -243,7 +278,14 @@ def create_app(db_path: str | None = None) -> Flask:
         pool += [{"ref": u["abbr"], "slot": slot, "name": display.unit(u["abbr"], slot), "team": None}
                  for u in conn.execute("SELECT abbr FROM nfl_teams WHERE season_id=?", (sid,))
                  for slot in ("C", "K", "DEF/ST", "QB")]
-        return jsonify(week=wk, conferences=confs, pool=pool)
+        if drafted:
+            still = playoffs.nfl_teams_in(conn, sid, wk)
+            if still:                        # only players who can still play count as available
+                shown = {display.team(t) for t in still[0] | still[1]}
+                pool = [p for p in pool if (display.team(p["ref"]) if p["slot"] in repo.UNIT_POS
+                                            else p["team"]) in shown]
+        return jsonify(week=wk, week_name=postseason.week_name(wk), playoffs=postseason.is_round(wk),
+                       drafted=sorted(drafted), conferences=confs, pool=pool)
 
     @app.get("/history")
     def history_page():
@@ -491,6 +533,25 @@ def create_app(db_path: str | None = None) -> Flask:
             return r["name"] if r else ref
         return display.unit(ref, unit)
 
+    def _round_roster(conn, sid, wk, team_id):
+        """A team's nine for a playoff round, in the shape of repo.current_roster
+        so the same code can show either. kept = held over at the draft; a
+        player brought in by a move that round reads like a traded-in one."""
+        kept = playoffs.kept(conn, sid, wk, team_id)
+        moved = {(r["position"], r["in_asset_ref"]) for r in conn.execute(
+            "SELECT position, in_asset_ref FROM transactions WHERE season_id=? AND team_id=? "
+            "AND ff_week=? AND reversed=0", (sid, team_id, wk))}
+        out = []
+        for r in conn.execute(
+                "SELECT roster_slot, asset_kind, asset_ref, unit_type FROM weekly_lineups "
+                "WHERE season_id=? AND team_id=? AND ff_week=? "
+                "ORDER BY CASE roster_slot WHEN 'C' THEN 0 WHEN 'K' THEN 1 WHEN 'DEF/ST' THEN 2 "
+                "WHEN 'QB' THEN 3 WHEN 'RB' THEN 4 ELSE 5 END, id", (sid, team_id, wk)):
+            key = (r["roster_slot"], r["asset_ref"])
+            out.append({**dict(r), "kept": key in kept and key not in moved, "acquired_ff_week": wk,
+                        "acquired_via": "TRADE" if key in moved else "DRAFT"})
+        return out
+
     BOX_SLOTS = ("C", "K", "DEF/ST", "QB", "RB", "RB", "R", "R", "R")
 
     def _box_in_slots(box, unit_names):
@@ -610,7 +671,11 @@ def create_app(db_path: str | None = None) -> Flask:
         # (see progress.py for when each moves).
         board_wk, lineup_wk = progress.scoreboard_week(conn, sid), progress.lineup_week(conn, sid)
         wk = int(request.args.get("week") or board_wk)
+        in_playoffs = postseason.is_round(wk)         # the page being looked at
         stand = st.compute_standings(conn, sid, wk)
+        if wk >= postseason.LAST_REGULAR_WEEK:
+            _seed_order(conn, sid, stand)
+        sd = playoffs.seeds(conn, sid) if in_playoffs else {}
         # compute_standings returns records only; merge in per-team metadata the
         # UI needs (alive dimming, commissioner # / slot fields).
         meta = {r["id"]: r for r in conn.execute(
@@ -663,6 +728,7 @@ def create_app(db_path: str | None = None) -> Flask:
                     "lineup_set": bool(s_.get("has_lineup")),
                     "carried_from": cf, "carry_note": cn,
                     "lineup_flag": lineup_flags.get(tid),
+                    "seed": (sd.get(tid) or {}).get("seed"), "conf": (sd.get(tid) or {}).get("conf"),
                     "adjusted": tid in adjusted}
         # The week's high score in each conference, once the week is final:
         # {team_id: {"conf", "cents", "tie"}} for the card's tag (2026-10-22).
@@ -681,8 +747,12 @@ def create_app(db_path: str | None = None) -> Flask:
         for m in conn.execute(
             "SELECT m.kind, m.home_team_id h, m.away_team_id a, th.name hn, ta.name an "
             "FROM matchups m JOIN teams th ON th.id=m.home_team_id "
-            "JOIN teams ta ON ta.id=m.away_team_id WHERE m.season_id=? AND m.ff_week=? "
-            "ORDER BY (m.kind='INTERLEAGUE' AND m.ff_week BETWEEN ? AND ?), m.id",
+            "JOIN teams ta ON ta.id=m.away_team_id "
+            "LEFT JOIN playoff_seeds ps ON ps.season_id=m.season_id AND ps.team_id=m.home_team_id "
+            "WHERE m.season_id=? AND m.ff_week=? "
+            "ORDER BY (m.kind='INTERLEAGUE' AND m.ff_week BETWEEN ? AND ?), "
+            # a playoff round: Blue's games then Red's, top seed first
+            "CASE WHEN m.kind='PLAYOFF' THEN ps.conf END, CASE WHEN m.kind='PLAYOFF' THEN ps.seed END, m.id",
                 (sid, wk, crossover_weeks.start, crossover_weeks.stop - 1)):
             home, away = side(m["h"], m["hn"]), side(m["a"], m["an"])
             home["high"], away["high"] = high_tag.get(m["h"]), high_tag.get(m["a"])
@@ -691,7 +761,9 @@ def create_app(db_path: str | None = None) -> Flask:
                     and home["points"] == away["points"]:
                 tb = tiebreak.decide(conn, sid, wk, m["h"], m["a"])
             board.append({"kind": m["kind"], "home": home, "away": away, "tiebreak": tb,
-                          "crossover": m["kind"] == "INTERLEAGUE" and wk in crossover_weeks})
+                          "crossover": m["kind"] == "INTERLEAGUE" and wk in crossover_weeks,
+                          # the draft decides who's playing: nothing to open before it's posted
+                          "rosters_in": home["lineup_set"] and away["lineup_set"]})
 
         # Tied games only the commissioner can settle, across the season.
         live_wks = progress.live_weeks(conn, sid)
@@ -728,8 +800,10 @@ def create_app(db_path: str | None = None) -> Flask:
             "tr.out_asset_kind ok, tr.out_asset_ref oref, tr.in_asset_kind ik, tr.in_asset_ref iref, "
             "ROW_NUMBER() OVER (PARTITION BY c.code ORDER BY tr.ff_week DESC, tr.id DESC) rn "
             "FROM transactions tr JOIN teams t ON t.id=tr.team_id "
-            "JOIN conferences c ON c.id=t.conference_id WHERE tr.season_id=? AND tr.reversed=0) "
-            "WHERE rn<=25 ORDER BY w DESC, id DESC", (sid,)):
+            "JOIN conferences c ON c.id=t.conference_id WHERE tr.season_id=? AND tr.reversed=0 "
+            # the playoffs start a fresh list; the regular season keeps its own
+            "AND (tr.ff_week>=?)=?) "
+            "WHERE rn<=25 ORDER BY w DESC, id DESC", (sid, postseason.FIRST_ROUND, int(in_playoffs))):
             tx[r["conf"]].append({"id": r["id"], "week": r["w"], "team": r["team"], "type": r["type"],
                 "at": r["at"],
                 **_tx_parts(conn, sid, r["pos"], r["ok"], r["oref"], r["ik"], r["iref"])})
@@ -742,8 +816,7 @@ def create_app(db_path: str | None = None) -> Flask:
                 pool["eliminated"].append({"name": r["name"], "eliminated_ff_week": r["e"]})
             else:
                 pool["alive"].append({"name": r["name"]})
-        byes = sorted(display.team(r["abbr"]) for r in conn.execute(
-            "SELECT abbr FROM nfl_teams WHERE season_id=? AND bye_ff_week=?", (sid, wk)))
+        byes = sorted(display.team(t) for t in progress.bye_teams(conn, sid, wk))
         # Weeks with results, plus the upcoming week once its lineups open —
         # most recent first.
         weeks = sorted({r["w"] for r in conn.execute(
@@ -776,6 +849,8 @@ def create_app(db_path: str | None = None) -> Flask:
                                       "carried": carried, "note": note})
         lineups = {"week": cur, "in": lin_in, "total": lin_in + len(lin_notin),
                    "not_in": lin_notin}
+        if postseason.is_round(cur):
+            lineups = None                   # rosters come from the draft; nobody submits one
 
         return jsonify(season={"id": sid, "year": s["year"], "label": s["label"], "week": wk,
                                "current": board_wk, "lineup_week": lineup_wk,
@@ -792,7 +867,9 @@ def create_app(db_path: str | None = None) -> Flask:
                                            for r in all_seasons]},
                        standings=stand, scoreboard=board, fees=fees, pool=pool,
                        transactions=tx, lineups=lineups, byes=byes,
-                       announcements=announcements.active(conn),
+                       announcements=announcements.active(conn, _ann_season(conn, sid, wk)),
+                       playoffs=playoffs.summary(conn, sid, lineup_wk),
+                       playoff_problems=playoffs.problems(conn, sid),
                        champion=_latest_champion(),
                        titles=titles.for_season(conn, sid),
                        scoring_note=runner.scoring_note(conn, sid),
@@ -816,8 +893,15 @@ def create_app(db_path: str | None = None) -> Flask:
         sid = s["id"]
         wk = int(request.args.get("week") or progress.scoreboard_week(conn, sid))
         row = conn.execute("SELECT name, manager_names FROM teams WHERE id=?", (team_id,)).fetchone()
-        byes = {r["abbr"] for r in conn.execute(
-            "SELECT abbr FROM nfl_teams WHERE season_id=? AND bye_ff_week=?", (sid, wk))}
+        byes = progress.bye_teams(conn, sid, wk)
+        in_playoffs = postseason.is_round(wk)
+        # A playoff roster is the round's nine, from the draft. A team that isn't
+        # in the round (or whose draft isn't posted) still has the roster it
+        # finished the regular season with.
+        held = _round_roster(conn, sid, wk, team_id) if in_playoffs else []
+        final_roster = in_playoffs and not held
+        if final_roster:
+            byes = set()                     # the regular season's roster, not this round's: no BYE tags
         # Each player's game this week — its day and time, or BYE — so Set Lineup
         # can show who plays Thursday before any lineup (or box score) exists.
         games = progress.team_game_states(conn, sid, wk)
@@ -827,7 +911,7 @@ def create_app(db_path: str | None = None) -> Flask:
         bye_of = {r["abbr"]: r["bye_ff_week"] for r in conn.execute(
             "SELECT abbr, bye_ff_week FROM nfl_teams WHERE season_id=?", (sid,))}
         roster, on_roster = [], set()
-        for e in repo.current_roster(conn, team_id):
+        for e in held or repo.current_roster(conn, team_id):
             team = _asset_team(conn, sid, e["asset_kind"], e["asset_ref"])
             g = games.get(team) or {}
             on_roster.add((e["roster_slot"], e["asset_ref"]))
@@ -838,6 +922,7 @@ def create_app(db_path: str | None = None) -> Flask:
                            "bye_week": bye_of.get(team) if bye_of.get(team) in open_wks else None,
                            # traded in during the week being shown: a green NEW tag
                            "new": e["acquired_via"] == "TRADE" and e["acquired_ff_week"] == wk,
+                           "kept": bool(e.get("kept")),
                            "game_state": g.get("state"), "game_at": g.get("game_at")})
         # Starters traded away after their game kicked off stay in the week's
         # lineup and keep their points — shown with a grey TRADED tag, just above
@@ -855,7 +940,8 @@ def create_app(db_path: str | None = None) -> Flask:
         # the spot; blocked_why is the reason as a sentence, the same one the
         # trade's own pop-up gave (repo.waiting_for_next_week / waiting_reason).
         blocked_why = {}
-        for (position, in_ref), why in repo.waiting_for_next_week(conn, sid, team_id, wk).items():
+        for (position, in_ref), why in ({} if in_playoffs else repo.waiting_for_next_week(
+                conn, sid, team_id, wk)).items():
             name = lambda kind, ref: _dname(conn, sid, kind, ref,
                                             position if kind == "TEAM_UNIT" else None)
             blocked_by[(position, in_ref)] = name(*why["by"])
@@ -921,6 +1007,7 @@ def create_app(db_path: str | None = None) -> Flask:
             key = (x["roster_slot"], x["asset_ref"])
             x["traded"] = not x["is_rental"] and key not in on_roster
             x["new"] = any(r["new"] and (r["slot"], r["asset_ref"]) == key for r in roster)
+            x["kept"] = any(r["kept"] and (r["slot"], r["asset_ref"]) == key for r in roster)
         unit_names = {r["slot"]: r["name"] for r in roster if r["slot"] in repo.UNIT_FLEX}
         box = _box_in_slots(box, unit_names) if box else box
         carried = conn.execute("SELECT MAX(carried_from) cf, MAX(carry_note) cn FROM weekly_lineups "
@@ -928,7 +1015,7 @@ def create_app(db_path: str | None = None) -> Flask:
         last_wk = conn.execute("SELECT MAX(ff_week) m FROM matchups WHERE season_id=? "
                                "AND kind<>'NO_PLAY'", (sid,)).fetchone()["m"]
         return jsonify(name=row["name"], managers=row["manager_names"], last_week=last_wk,
-                       roster=roster, fees=fees, history=hist, payments=pays, opens=opens,
+                       roster=roster, final_roster=final_roster, fees=fees, history=hist, payments=pays, opens=opens,
                        traded_out=traded_out, open_weeks=open_wks,
                        closing_week=repo.closing_week(conn, sid, wk),
                        box=box, carried_from=carried["cf"], carry_note=carried["cn"],
@@ -1291,11 +1378,17 @@ def create_app(db_path: str | None = None) -> Flask:
             change(request.get_json(force=True), auth.commissioner_name(db(), _passcode()))
         except announcements.AnnouncementError as e:
             return jsonify(error=str(e)), 400
-        return jsonify(ok=True, announcements=announcements.active(db()))
+        s, wk = season(), (request.get_json(silent=True) or {}).get("week")
+        return jsonify(ok=True, announcements=announcements.active(
+            db(), _ann_season(db(), s["id"], int(wk) if wk else None) if s else None))
 
     @app.post("/api/admin/announcement")
     def admin_announcement_post():
-        return _announce(lambda b, who: announcements.post(db(), b.get("title"), b.get("body"), who))
+        """A new one belongs to the phase the league is in: the playoffs' own
+        once round 1 is up, the regular season's until then."""
+        s = season()
+        phase = _ann_season(db(), s["id"]) if s else None
+        return _announce(lambda b, who: announcements.post(db(), b.get("title"), b.get("body"), who, phase))
 
     @app.post("/api/admin/announcement/<int:ann_id>")
     def admin_announcement_edit(ann_id):
@@ -1447,6 +1540,7 @@ def create_app(db_path: str | None = None) -> Flask:
             "computed_points=excluded.computed_points, adjusted=1, computed_at=datetime('now')",
             (season()["id"], team_id, wk, pts))
         db().commit()
+        playoffs.sync(db(), season()["id"])           # a changed result may change who plays whom
         return jsonify(ok=True)
 
     @app.post("/api/admin/tiebreak")
@@ -1475,6 +1569,7 @@ def create_app(db_path: str | None = None) -> Flask:
             "decided_at=excluded.decided_at",
             (sid, wk, home, away, winner, auth.commissioner_name(conn, _passcode())))
         conn.commit()
+        playoffs.sync(conn, sid)
         return jsonify(ok=True)
 
     def _admin_season(body):
@@ -1520,6 +1615,7 @@ def create_app(db_path: str | None = None) -> Flask:
                                                   auth.commissioner_name(db(), _passcode()))
         except ValueError as e:
             return jsonify(error=str(e)), 400
+        playoffs.sync(db(), s["id"])
         return jsonify(ok=True, **res)
 
     @app.post("/api/admin/weekly-points")
@@ -1552,7 +1648,12 @@ def create_app(db_path: str | None = None) -> Flask:
         def key(kind, ref, slot):
             return ("PLAYER", ref) if kind == "PLAYER" else ("TEAM_UNIT", ref, slot)
 
+        # In a playoff round, the nine each team drafted are its roster.
         for r in conn.execute(
+                "SELECT l.asset_kind, l.asset_ref, l.roster_slot, t.name team, c.code conf "
+                "FROM weekly_lineups l JOIN teams t ON t.id=l.team_id "
+                "JOIN conferences c ON c.id=t.conference_id WHERE l.season_id=? AND l.ff_week=? "
+                "ORDER BY c.code, t.name", (sid, wk)) if postseason.is_round(wk) else conn.execute(
                 "SELECT re.asset_kind, re.asset_ref, re.roster_slot, t.name team, c.code conf "
                 "FROM roster_entries re JOIN teams t ON t.id=re.team_id "
                 "JOIN conferences c ON c.id=t.conference_id WHERE re.season_id=? "
@@ -1575,8 +1676,13 @@ def create_app(db_path: str | None = None) -> Flask:
                   for r in conn.execute("SELECT asset_kind, asset_ref, unit_type, points, breakdown_json "
                                         "FROM asset_week_scores WHERE season_id=? AND ff_week=?", (sid, wk))}
         rows = []
+        # NFL teams that are out of the playoffs aren't part of a round.
+        out_of_it = (progress.idle_teams(conn, sid, wk) - progress.bye_teams(conn, sid, wk)
+                     if postseason.is_round(wk) else set())
 
         def add(slot, kind, ref, unit, name, nfl):
+            if nfl in out_of_it:
+                return
             st = states.get(nfl) or {"state": "nogame" if not nfl else "upcoming", "kickoff": None}
             pts, bd = scores.get((kind, ref, unit), (None, None))
             final = st["state"] in ("final", "bye")
@@ -1613,7 +1719,10 @@ def create_app(db_path: str | None = None) -> Flask:
     def admin_reverse(tx_id):
         if (bad := _commish()):
             return bad
-        repo.reverse_transaction(db(), tx_id)
+        try:
+            repo.reverse_transaction(db(), tx_id)
+        except repo.RuleError as e:
+            return jsonify(error=str(e)), 400
         return jsonify(ok=True)
 
     @app.post("/api/admin/convert/<int:tx_id>")
@@ -1625,6 +1734,96 @@ def create_app(db_path: str | None = None) -> Flask:
         except repo.RuleError as e:
             return jsonify(error=str(e)), 400
         return jsonify(ok=True, transaction_id=new_id)
+
+    # ---- playoffs (league/playoffs.py has the rules) ------------------------
+    def _playoff(change):
+        """Run one commissioner change to the playoffs and send back the draft
+        board as it now stands, or the reason it was refused. `change` gets the
+        request body, the season id, the round and the draft pool."""
+        who = auth.commissioner_name(db(), _passcode())     # checked once: it's most of a pick's wait
+        if who is None:
+            return jsonify(error="commissioner passcode required"), 403
+        s, err = _need_season()
+        if err:
+            return err
+        conn, sid, b = db(), s["id"], request.get_json(force=True)
+        wk = int(b.get("week") or playoffs.current_round(conn, sid) or 0)
+        if not postseason.is_round(wk) or not playoffs.matchups(conn, sid, wk):
+            return jsonify(error="The playoff matchups aren't set yet — they appear once Week 15 is final."), 400
+        pool = b.get("pool") or playoffs.pools(wk)[0]
+        if pool not in playoffs.pools(wk):
+            return jsonify(error="there's no such playoff draft"), 400
+        extra = {}
+        try:
+            extra = change(conn, sid, wk, pool, b, who) or {}
+        except playoffs.GameStarted as e:
+            return jsonify(error=str(e), started=True), 400
+        except repo.RuleError as e:
+            return jsonify(error=str(e)), 400
+        return jsonify(ok=True, board=playoffs.draft_board(conn, sid, wk, pool), **extra)
+
+    @app.post("/api/admin/playoffs/board")
+    def admin_playoffs_board():
+        def look(conn, sid, wk, pool, b, who):
+            try:
+                playoffs.refresh_schedule(conn, sid, wk)
+            except Exception as e:                    # no NFL schedule: the board says so
+                conn.rollback()
+                app.logger.warning("playoff schedule not loaded: %s", e)
+        return _playoff(look)
+
+    @app.post("/api/admin/playoffs/keepers")
+    def admin_playoffs_keepers():
+        return _playoff(lambda conn, sid, wk, pool, b, who: playoffs.set_keepers(
+            conn, sid, wk, int(b["team"]), [(k["slot"], k["ref"]) for k in b.get("keep", [])], who))
+
+    @app.post("/api/admin/playoffs/pick")
+    def admin_playoffs_pick():
+        return _playoff(lambda conn, sid, wk, pool, b, who: playoffs.pick(
+            conn, sid, wk, pool, int(b["team"]), b["slot"], b["ref"], who))
+
+    @app.post("/api/admin/playoffs/remove")
+    def admin_playoffs_remove():
+        return _playoff(lambda conn, sid, wk, pool, b, who: playoffs.remove_pick(
+            conn, sid, wk, pool, int(b["id"])) if b.get("id") else playoffs.undo_pick(conn, sid, wk, pool))
+
+    @app.post("/api/admin/playoffs/post")
+    def admin_playoffs_post():
+        return _playoff(lambda conn, sid, wk, pool, b, who: playoffs.post(conn, sid, wk, pool, who))
+
+    @app.post("/api/admin/playoffs/reopen")
+    def admin_playoffs_reopen():
+        return _playoff(lambda conn, sid, wk, pool, b, who: playoffs.reopen(conn, sid, wk, pool))
+
+    @app.post("/api/admin/playoffs/start-over")
+    def admin_playoffs_start_over():
+        return _playoff(lambda conn, sid, wk, pool, b, who: playoffs.start_over(conn, sid, wk, pool))
+
+    @app.post("/api/admin/playoffs/move")
+    def admin_playoffs_move():
+        """Drop one player for another mid-round: $2, or a free move if the team
+        has one left. agreed = settled before kickoff, entered late."""
+        def go(conn, sid, wk, pool, b, who):
+            team = int(b["team"])
+            tx = playoffs.move(conn, sid, wk, team, b["slot"], b["out"], b["in"], who,
+                               agreed_before=bool(b.get("agreed")))
+            return _tx_fee_info(tx, team)
+        return _playoff(go)
+
+    @app.post("/api/admin/playoffs/order")
+    def admin_playoffs_order():
+        """The commissioner separates teams that are level on everything."""
+        if (bad := _commish()):
+            return bad
+        s, err = _need_season()
+        if err:
+            return err
+        b = request.get_json(force=True)
+        try:
+            playoffs.set_order(db(), s["id"], b.get("pool"), int(b["team"]))
+        except repo.RuleError as e:
+            return jsonify(error=str(e)), 400
+        return jsonify(ok=True)
 
     # ---- practice universe -------------------------------------------------
     # Mirror every route under /dark. Same view functions, same templates; only

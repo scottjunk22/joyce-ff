@@ -197,7 +197,7 @@ def prepare_season(conn, season_id: int, year: int) -> None:
 
 
 # Every table that hangs off a season, children first so foreign keys hold.
-SEASON_TABLES = ("roster_entries", "weekly_lineups", "lineup_history", "transactions", "payments",
+SEASON_TABLES = ("playoff_draft", "playoff_seeds", "roster_entries", "weekly_lineups", "lineup_history", "transactions", "payments",
                  "asset_week_scores", "nfl_game_locks", "nfl_week_games", "stat_checks", "espn_snapshots", "tiebreak_decisions",
                  "team_week_scores", "matchups",
                  "teams", "nfl_teams", "nfl_players")
@@ -224,6 +224,9 @@ def delete_season(conn, season_id: int) -> dict:
                   f"espn_final_seen:{season_id}:%", f"pin_reset:{season_id}:%", f"score_check_dismissed:{season_id}:%",
                   f"setup_locked:{season_id}", f"players_refreshed:{season_id}",
                   f"scoring_note:{season_id}"))
+    conn.execute("DELETE FROM settings WHERE key=? OR key LIKE ? OR key LIKE ?",
+                 (f"playoff_byes:{season_id}", f"playoff_order:{season_id}:%", f"playoff_posted:{season_id}:%"))
+    conn.execute("DELETE FROM announcements WHERE playoff_season=?", (season_id,))
     conn.execute("DELETE FROM seasons WHERE id=?", (season_id,))
     conn.commit()
     return {"label": row["label"], "deleted": counts}

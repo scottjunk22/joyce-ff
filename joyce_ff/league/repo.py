@@ -587,6 +587,16 @@ def _closing_week_check(conn, season_id, team_id, ff_week, position, out_ref, in
                         f"bench. {label(out_ref)} is in your Week {ff_week} lineup")
 
 
+def _regular_season_only(ff_week, what: str) -> None:
+    """Lineups, Trades and Opens belong to the regular season. Playoff rosters
+    come from each round's draft, and a change goes through the commissioner
+    (playoffs.move)."""
+    from ..schedule import postseason
+    if postseason.is_round(ff_week):
+        raise RuleError(f"{what} ended with the regular season — in the playoffs, "
+                        "roster changes go through the commissioner")
+
+
 def do_trade(conn, season_id, team_id, position, out_ref, in_ref, ff_week,
              actor=None, locked_refs=None, notes: list | None = None, now=None,
              lineup_locked_refs=None) -> int:
@@ -598,6 +608,7 @@ def do_trade(conn, season_id, team_id, position, out_ref, in_ref, ff_week,
     locked_refs gates the MOVE (None = the commissioner, not bound by kickoff);
     lineup_locked_refs is what the LINEUP is judged against and is always the
     real kickoff state. They differ only for the commissioner."""
+    _regular_season_only(ff_week, "Trades and Opens")
     if position not in INDIVIDUAL_POS | UNIT_POS:
         raise RuleError(f"invalid position {position!r}")
     mine = _claim_lock(conn)
@@ -659,6 +670,7 @@ def do_open(conn, season_id, team_id, position, out_ref, in_ref, ff_week,
     refused — an Open exists only to start him that week, and he can't be
     picked up once his game has started (league rule Q7). None skips the check
     (the commissioner entering a move that was phoned in before kickoff)."""
+    _regular_season_only(ff_week, "Trades and Opens")
     if position not in INDIVIDUAL_POS | UNIT_POS:
         raise RuleError(f"invalid position {position!r}")
     if locked_refs and in_ref in locked_refs:
@@ -921,6 +933,14 @@ def reverse_transaction(conn, tx_id) -> None:
     tx = conn.execute("SELECT * FROM transactions WHERE id=?", (tx_id,)).fetchone()
     if not tx or tx["reversed"]:
         return
+    from ..schedule import postseason
+    if postseason.is_round(tx["ff_week"]):
+        from . import playoffs
+        playoffs.reverse_move(conn, tx)
+        conn.execute("UPDATE transactions SET reversed=1 WHERE id=?", (tx_id,))
+        conn.commit()
+        playoffs.rescore(conn, tx["season_id"], tx["ff_week"])
+        return
     if tx["type"] == "TRADE":
         conn.execute("DELETE FROM roster_entries WHERE team_id=? AND asset_ref=? AND "
                      "acquired_via='TRADE' AND acquired_ff_week=? AND released_ff_week IS NULL",
@@ -993,6 +1013,7 @@ def convert_transaction(conn, season_id, tx_id) -> int:
         raise RuleError("no such transaction")
     if tx["reversed"]:
         raise RuleError("that transaction was already reversed")
+    _regular_season_only(tx["ff_week"], "Opens")
     reverse_transaction(conn, tx_id)
     args = (conn, season_id, tx["team_id"], tx["position"],
             tx["out_asset_ref"], tx["in_asset_ref"], tx["ff_week"])
@@ -1128,6 +1149,7 @@ def set_lineup(conn, season_id, team_id, ff_week, starters: list[dict],
     (if locked_refs given) that no player whose game has kicked off is being
     started or benched.
     """
+    _regular_season_only(ff_week, "Setting lineups")
     problem = lineup_problem(conn, season_id, team_id, ff_week,
                              [s["roster_slot"] for s in starters])
     if problem:

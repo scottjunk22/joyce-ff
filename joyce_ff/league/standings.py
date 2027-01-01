@@ -84,7 +84,9 @@ def _blank(team) -> dict:
 # Week-15 payout waits for the whole week.
 
 def compute_standings(conn, season_id: int, through_week: int | None = None) -> dict:
-    """Return {'BLUE': [ranked team dicts], 'RED': [...]} with records, PF/PA,
+    """The regular season only: playoff games are never part of a record.
+
+    Return {'BLUE': [ranked team dicts], 'RED': [...]} with records, PF/PA,
     and playoff seed (1-based). Only games where both teams have a score count;
     in a week still being played, only matchups that are already decided.
     """
@@ -101,7 +103,7 @@ def compute_standings(conn, season_id: int, through_week: int | None = None) -> 
     live = live_weeks(conn, season_id)
     week_status: dict[int, dict] = {}
     results = []  # (winner_id, loser_id) for H2H, ties excluded
-    q = "SELECT ff_week, kind, home_team_id, away_team_id FROM matchups WHERE season_id=? AND away_team_id IS NOT NULL"
+    q = "SELECT ff_week, kind, home_team_id, away_team_id FROM matchups WHERE season_id=? AND away_team_id IS NOT NULL AND kind<>'PLAYOFF'"
     for m in conn.execute(q, (season_id,)).fetchall():
         if through_week is not None and m["ff_week"] > through_week:
             continue
@@ -151,7 +153,12 @@ def _rank(teamstats: list[dict], results: list[tuple]) -> list[dict]:
             for w, l in results:
                 if w in ids and l in ids:
                     h2h[w] += 1
-            grp.sort(key=lambda t: (-h2h[t["team_id"]], -t["conf_wins"], -t["conf_pf"]))
+            key = lambda t: (-h2h[t["team_id"]], -t["conf_wins"], -t["conf_pf"])
+            grp.sort(key=key)
+            for _, same in groupby(grp, key=key):       # level on everything: the commissioner's call
+                same = list(same)
+                for t in same:
+                    t["level"] = len(same)
         ranked.extend(grp)
     for seed, t in enumerate(ranked, 1):
         t["seed"] = seed
@@ -166,7 +173,10 @@ def run_elimination(conn, season_id: int, ff_week: int) -> list[int]:
     commissioner: a tie for the lowest score eliminates ALL tied teams (no
     tiebreak). Returns the list of eliminated team_ids (empty if none scored).
 
-    Idempotent: if elimination already happened this week, return those ids."""
+    Idempotent: if elimination already happened this week, return those ids.
+    The pool ends with Week 15; a playoff round eliminates nobody."""
+    if ff_week > FINAL_WEEK:
+        return []
     already = [r["id"] for r in conn.execute(
         "SELECT id FROM teams WHERE season_id=? AND eliminated_ff_week=?",
         (season_id, ff_week))]
@@ -203,6 +213,8 @@ def try_early_elimination(conn, season_id: int, ff_week: int, now=None) -> list[
     tied (a tie for lowest eliminates everyone tied) or above, so that waits.
     A team with no lineup, or a commissioner-overridden total, also waits: the
     final run settles those."""
+    if ff_week > FINAL_WEEK:
+        return []
     if conn.execute("SELECT 1 FROM teams WHERE season_id=? AND eliminated_ff_week=?",
                     (season_id, ff_week)).fetchone():
         return []

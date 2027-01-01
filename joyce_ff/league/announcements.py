@@ -5,7 +5,10 @@ between the scoreboard and the standings (Scott, 2026-10-11).
 Plain text, an optional headline, newest first. They stay up until a
 commissioner removes one — nothing expires by itself. They belong to the
 league, not to a season: a note posted in January is still there in August
-unless someone takes it down.
+unless someone takes it down. The playoffs are the one exception (Scott,
+2026-12-31): what's posted during them carries that season's id
+(playoff_season) and shows only on its playoff pages, and the regular season's
+notes don't follow the site into the playoffs.
 
 A removed announcement is hidden, not deleted (removed_at / removed_by), so
 what was said and when can still be looked up. An edit does overwrite the
@@ -49,19 +52,21 @@ def _clean(title, body) -> tuple[str | None, str]:
     return (title or None), body
 
 
-def active(conn) -> list[dict]:
-    """Everything showing, newest first."""
+def active(conn, playoff_season: int | None = None) -> list[dict]:
+    """Everything showing, newest first: the regular notes, or one season's
+    playoff notes."""
     return [{"id": r["id"], "title": r["title"], "body": r["body"], "by": r["posted_by"],
              "at": r["created_at"], "edited": bool(r["updated_at"])}
             for r in conn.execute(
                 "SELECT id, title, body, posted_by, created_at, updated_at FROM announcements "
-                "WHERE removed_at IS NULL ORDER BY created_at DESC, id DESC")]
+                "WHERE removed_at IS NULL AND playoff_season IS ? "
+                "ORDER BY created_at DESC, id DESC", (playoff_season,))]
 
 
-def post(conn, title, body, by=None) -> int:
+def post(conn, title, body, by=None, playoff_season: int | None = None) -> int:
     title, body = _clean(title, body)
-    cur = conn.execute("INSERT INTO announcements(title, body, posted_by, created_at) VALUES (?,?,?,?)",
-                       (title, body, by, _now()))
+    cur = conn.execute("INSERT INTO announcements(title, body, posted_by, created_at, playoff_season) "
+                       "VALUES (?,?,?,?,?)", (title, body, by, _now(), playoff_season))
     conn.commit()
     return int(cur.lastrowid)
 

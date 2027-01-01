@@ -94,9 +94,16 @@ class Event:
     completed: bool
 
 
-def week_events(year: int, nfl_week: int, seasontype: int = 2) -> list[Event]:
-    """Every game ESPN lists for a regular-season NFL week."""
-    sb = _fetch(f"scoreboard?seasontype={seasontype}&week={nfl_week}&dates={year}")
+# ESPN numbers the playoffs separately (season type 3): Wild Card is week 1 and
+# the Super Bowl week 5, with the Pro Bowl as 4. nflverse, and so we, count on
+# from the regular season: 19-22.
+POSTSEASON_WEEK = {19: 1, 20: 2, 21: 3, 22: 5}
+
+
+def week_events(year: int, nfl_week: int) -> list[Event]:
+    """Every game ESPN lists for an NFL week, 1-22 (19-22 are the playoffs)."""
+    kind, week = (3, POSTSEASON_WEEK[nfl_week]) if nfl_week in POSTSEASON_WEEK else (2, nfl_week)
+    sb = _fetch(f"scoreboard?seasontype={kind}&week={week}&dates={year}")
     out = []
     try:
         for e in sb["events"]:

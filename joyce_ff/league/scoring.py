@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+from ..schedule import postseason
 from . import display, settle
 
 
@@ -23,6 +24,8 @@ def _now() -> str:
 
 
 def nfl_week_for(conn, season_id: int, ff_week: int) -> int:
+    if postseason.is_round(ff_week):
+        return postseason.NFL_WEEK[ff_week]
     row = conn.execute("SELECT ff_start_nfl_week FROM seasons WHERE id=?", (season_id,)).fetchone()
     start = row["ff_start_nfl_week"] if row else 3
     return ff_week + (start - 1)

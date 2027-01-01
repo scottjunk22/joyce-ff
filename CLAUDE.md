@@ -139,6 +139,42 @@ what the Phase-1 reconciliation is designed to arbitrate.
 - 2026-27 draft has not happened yet; both numbers are TBD for us.
 
 ## Decisions made
+- 2026-12-31: THE PLAYOFFS (commissioner's rules via Scott; design from mockups).
+  RULES. Top 8 per conference; rounds are the NFL's playoff weekends, stored as
+  FF weeks 17-20 = NFL weeks 19-22 (schedule/postseason.py; FF 16 / NFL 18 is
+  off). 1v8 2v7 3v6 4v5, then RESEED every round: best left plays lowest, no
+  bracket. REDRAFT EVERY ROUND, Blue and Red separate pools, nine spots, all
+  start: C K DEF/ST QB 2RB 3R. Up to 3 keepers from the roster just played with,
+  any position, named before the first pick; picks go 1 to 8 every round (no
+  snake) by ORIGINAL seed until each team is full. The 3 teams that missed the
+  playoffs put their players in the pool. A player on a first-round NFL bye may
+  be drafted and scores 0. SUPER BOWL: one shared pool, no keepers; better
+  regular-season record picks first, then head-to-head if they met, conference
+  record, conference points. Ties: the DEF/ST yards tiebreak. Moves only through
+  the commissioner: like for like, not on another team in that draft pool,
+  neither game started, free move if any of the 5 is left, else $2. PAYOUTS PER
+  ROUND ARE NOT KNOWN YET (Scott asked his dad) - nothing is hard-coded.
+  HOW IT WORKS (league/playoffs.py). A playoff roster IS that week's
+  weekly_lineups, so scoring and box scores are unchanged; roster_entries stays
+  as it was after Week 15 (round 1's keepers come from it). The draft being
+  entered is playoff_draft, seen only by the commissioner until posted. Who is
+  up is worked out from the picks (fewest made, then seed), never stored, so a
+  pick taken back or made out of order sorts itself out. sync() runs after every
+  scoring run and every commissioner change: it freezes the seeds once Week 15 is
+  final with no undecided ties, builds each round when the one before is final,
+  and records the champion (never over a hand-entered row). It never moves a
+  matchup once that conference's draft has begun; the commissioner gets a card
+  instead, and "Start over" rebuilds it. Teams dead level for a seed (or for the
+  Super Bowl's first pick) are his call, also a card.
+  THE SITE. One Week menu with the rounds on top; no regular-season/playoffs
+  switch. Both clocks move to a round at 6am CT Tuesday. Playoff pages: Blue then
+  Red with seeds, "Final regular season standings", no Lineup or Trade/Open
+  buttons, a fresh "Playoff transactions" list, no Elimination Pool. Regular
+  Trades, Opens and lineups are refused from week 17 on. ANNOUNCEMENTS posted
+  during the playoffs show only there (announcements.playoff_season), and the
+  regular season's stay with the regular season. First-round byes are worked out
+  (best record in each NFL conference not in a Wild Card game). NO printed draft
+  sheet: his dad has his own system. Rehearsed end to end on real 2025 games.
 - 2026-12-31: BLUE RACE POP-UP, WEEK 15 OF 2026-27 ONLY (Scott, from mockups):
   "11 teams. 8 playoff spots. 1 week left." with teams by W-L record, when the
   site opens. 40 seconds (counted only while the tab is in front) or closed by

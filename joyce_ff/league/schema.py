@@ -43,6 +43,36 @@ TRANSACTION_FEE_CENTS = 200
 ROSTER_SLOTS = ("C", "K", "DEF/ST", "QB", "RB", "R")
 UNIT_TYPES = ("QB", "K", "DEF/ST", "C")
 
+_PLAYOFF_SQL = """-- ---- playoffs (league/playoffs.py) --------------------------------------
+-- The final regular-season order of each conference, 1-11. Set once Week 15 is
+-- final; it decides the matchups and the pick order in every round.
+CREATE TABLE IF NOT EXISTS playoff_seeds (
+    season_id INTEGER NOT NULL REFERENCES seasons(id),
+    team_id   INTEGER NOT NULL REFERENCES teams(id),
+    conf      TEXT NOT NULL,
+    seed      INTEGER NOT NULL,
+    PRIMARY KEY (season_id, team_id)
+);
+-- A playoff draft as the commissioner enters it: keepers first, then picks in
+-- order. Nobody else sees it until it's posted, which copies it into
+-- weekly_lineups (in the playoffs all nine players start).
+CREATE TABLE IF NOT EXISTS playoff_draft (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id   INTEGER NOT NULL REFERENCES seasons(id),
+    ff_week     INTEGER NOT NULL,
+    pool        TEXT NOT NULL,          -- BLUE / RED, or SB (one pool for both champions)
+    team_id     INTEGER NOT NULL REFERENCES teams(id),
+    kept        INTEGER NOT NULL DEFAULT 0,
+    roster_slot TEXT NOT NULL,
+    asset_kind  TEXT NOT NULL,
+    asset_ref   TEXT NOT NULL,
+    unit_type   TEXT,
+    entered_by  TEXT,
+    created_at  TEXT NOT NULL,
+    UNIQUE(season_id, ff_week, pool, roster_slot, asset_ref)
+);
+"""
+
 SCHEMA_SQL = """
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
@@ -173,7 +203,9 @@ CREATE TABLE IF NOT EXISTS announcements (
     created_at TEXT NOT NULL,          -- UTC ISO
     updated_at TEXT,                   -- set when the words were edited
     removed_at TEXT,                   -- NULL = showing; removed ones are kept
-    removed_by TEXT
+    removed_by TEXT,
+    playoff_season INTEGER             -- posted during this season's playoffs, and shown
+                                       -- only there; NULL = the regular season's
 );
 
 -- ---- transactions (trade = permanent, open = one-week rental) -----------
@@ -330,7 +362,7 @@ CREATE TABLE IF NOT EXISTS matchups (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     season_id    INTEGER NOT NULL REFERENCES seasons(id),
     ff_week      INTEGER NOT NULL,
-    kind         TEXT NOT NULL CHECK (kind IN ('INTERLEAGUE','CONFERENCE','BYE','NO_PLAY')),
+    kind         TEXT NOT NULL CHECK (kind IN ('INTERLEAGUE','CONFERENCE','BYE','NO_PLAY','PLAYOFF')),
     home_team_id INTEGER REFERENCES teams(id),
     away_team_id INTEGER REFERENCES teams(id)   -- NULL for BYE/NO_PLAY
 );
@@ -373,7 +405,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_chat_id ON chat_messages(id);
-"""
+""" + _PLAYOFF_SQL
 
 
 def _now() -> str:
@@ -425,6 +457,37 @@ def _crossover_byes(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _playoff_matchups(conn: sqlite3.Connection) -> None:
+    """Let matchups hold playoff games. The table was created with a fixed list
+    of game kinds, which SQLite can't alter, so it is rebuilt with the same rows
+    (nothing refers to it). Runs once, in one transaction: two web workers can
+    start at the same moment, and the second then finds it done."""
+    def old():
+        r = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='matchups'").fetchone()
+        return bool(r) and "'PLAYOFF'" not in r[0]
+    if not old():
+        return
+    conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if old():
+            conn.execute("ALTER TABLE matchups RENAME TO matchups_old")
+            conn.execute("DROP INDEX IF EXISTS ix_matchups_week")
+            conn.execute(
+                "CREATE TABLE matchups (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "season_id INTEGER NOT NULL REFERENCES seasons(id), ff_week INTEGER NOT NULL, "
+                "kind TEXT NOT NULL CHECK (kind IN ('INTERLEAGUE','CONFERENCE','BYE','NO_PLAY','PLAYOFF')), "
+                "home_team_id INTEGER REFERENCES teams(id), away_team_id INTEGER REFERENCES teams(id))")
+            conn.execute("INSERT INTO matchups(id,season_id,ff_week,kind,home_team_id,away_team_id) "
+                         "SELECT id,season_id,ff_week,kind,home_team_id,away_team_id FROM matchups_old")
+            conn.execute("DROP TABLE matchups_old")
+            conn.execute("CREATE INDEX IF NOT EXISTS ix_matchups_week ON matchups(season_id, ff_week)")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
 def migrate(conn: sqlite3.Connection) -> None:
     """Bring an already-created DB up to the current schema. Idempotent and
     safe to call on every startup (adds columns SQLite can't add via
@@ -463,6 +526,10 @@ CREATE INDEX IF NOT EXISTS ix_lineup_history ON lineup_history(season_id, team_i
                  "label TEXT NOT NULL, team TEXT NOT NULL, runner_up TEXT, "
                  "manager TEXT, note TEXT)")
     _crossover_byes(conn)
+    _playoff_matchups(conn)
+    conn.executescript(_PLAYOFF_SQL)
+    if "playoff_season" not in {r["name"] for r in conn.execute("PRAGMA table_info(announcements)")}:
+        conn.execute("ALTER TABLE announcements ADD COLUMN playoff_season INTEGER")
     tcols = {r["name"] for r in conn.execute("PRAGMA table_info(transactions)")}
     if tcols and "replaced_by" not in tcols:
         conn.execute("ALTER TABLE transactions ADD COLUMN replaced_by INTEGER")

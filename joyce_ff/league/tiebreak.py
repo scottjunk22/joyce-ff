@@ -25,12 +25,11 @@ def _defense(conn, season_id, ff_week, team_id):
     """(NFL team, net yards allowed) for the DEF/ST a team started, or None if
     it had no defense that played (none started, or on bye). Yards is None
     while not yet recorded."""
+    from . import progress
     d = conn.execute(
-        "SELECT l.asset_ref, t.bye_ff_week FROM weekly_lineups l "
-        "LEFT JOIN nfl_teams t ON t.season_id=l.season_id AND t.abbr=l.asset_ref "
-        "WHERE l.season_id=? AND l.ff_week=? AND l.team_id=? AND l.roster_slot='DEF/ST'",
-        (season_id, ff_week, team_id)).fetchone()
-    if d is None or d["bye_ff_week"] == ff_week:
+        "SELECT asset_ref FROM weekly_lineups WHERE season_id=? AND ff_week=? AND team_id=? "
+        "AND roster_slot='DEF/ST'", (season_id, ff_week, team_id)).fetchone()
+    if d is None or d["asset_ref"] in progress.idle_teams(conn, season_id, ff_week):
         return None
     y = conn.execute(
         "SELECT yards_allowed FROM asset_week_scores WHERE season_id=? AND ff_week=? "

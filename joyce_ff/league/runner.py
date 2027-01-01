@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import datetime as _dt
 
-from . import progress, scoring, settle
+from ..schedule import postseason
+from . import playoffs, progress, scoring, settle
 from . import standings as st
 
 # How long after its last kickoff a week still counts as the one being played:
@@ -62,6 +63,44 @@ def _is_finalized(conn, season_id: int, ff_week: int) -> bool:
     return progress.is_finalized(conn, season_id, ff_week)
 
 
+def read_schedule(conn, season_id: int):
+    """This season's NFL games as nflverse has them: ({nfl week: (final, total,
+    game ids)}, {nfl week: (first, last kickoff)}, {nfl week: its games}).
+    Also notes the playoffs' first-round byes once they can be known."""
+    import pandas as pd
+
+    from ..data_sources import nflverse as nv
+    from .locks import _kickoff
+
+    year = conn.execute("SELECT year FROM seasons WHERE id=?", (season_id,)).fetchone()["year"]
+    g = nv.load_games()
+    g = g[g["season"] == year]
+    played, kicks, slate = {}, {}, {}
+    for w, grp in g.groupby("week"):
+        fin = grp["home_score"].notna()
+        played[int(w)] = (int(fin.sum()), int(len(grp)), set(grp["game_id"]))
+        slate[int(w)] = [(r.get("game_id"), r["home_team"], r["away_team"],
+                          _kickoff(r.get("gameday"), r.get("gametime")),
+                          pd.notna(r["home_score"]))
+                         for r in grp.to_dict("records")]
+        kos = [game[3] for game in slate[int(w)] if game[3]]
+        if kos:
+            kicks[int(w)] = (min(kos), max(kos))
+    playoffs.store_nfl_byes(conn, season_id, g)
+    return played, kicks, slate
+
+
+def store_schedule(conn, season_id: int, weeks, schedule=None) -> None:
+    """Record the NFL games and kickoffs behind these FF weeks."""
+    _, kicks, slate = schedule or read_schedule(conn, season_id)
+    for ff in weeks:
+        nflw = scoring.nfl_week_for(conn, season_id, ff)
+        if nflw in slate:
+            progress.store_week_games(conn, season_id, ff, slate[nflw])
+        if nflw in kicks:
+            progress.store_kickoffs(conn, season_id, ff, *kicks[nflw])
+
+
 def run_current(conn, season_id: int, now: _dt.datetime | None = None,
                 sources=None) -> dict:
     """Bring every FF week up to date with the NFL games played so far.
@@ -87,7 +126,7 @@ def run_current(conn, season_id: int, now: _dt.datetime | None = None,
     """
     from ..data_sources import nflverse as nv
     from . import carry
-    from .locks import ET, _kickoff
+    from .locks import ET
 
     now = now or _dt.datetime.now(ET)
     year = conn.execute("SELECT year FROM seasons WHERE id=?", (season_id,)).fetchone()["year"]
@@ -103,37 +142,19 @@ def run_current(conn, season_id: int, now: _dt.datetime | None = None,
         except Exception as e:
             conn.rollback()
             print(f"  player pool refresh skipped: {type(e).__name__}: {e}")
-    g = nv.load_games()
-    g = g[g["season"] == year]
-    import pandas as pd
-
-    # nfl week -> (final, total, final ids) / (first, last kickoff) / its games
-    played, kicks, slate = {}, {}, {}
-    for w, grp in g.groupby("week"):
-        fin = grp["home_score"].notna()
-        played[int(w)] = (int(fin.sum()), int(len(grp)), set(grp["game_id"]))
-        slate[int(w)] = [(r.get("game_id"), r["home_team"], r["away_team"],
-                          _kickoff(r.get("gameday"), r.get("gametime")),
-                          pd.notna(r["home_score"]))
-                         for r in grp.to_dict("records")]
-        kos = [game[3] for game in slate[int(w)] if game[3]]
-        if kos:
-            kicks[int(w)] = (min(kos), max(kos))
+    schedule = played, kicks, _ = read_schedule(conn, season_id)
+    ff_weeks = [r["ff_week"] for r in conn.execute(
+        "SELECT DISTINCT ff_week FROM matchups WHERE season_id=?", (season_id,))]
+    store_schedule(conn, season_id, ff_weeks, schedule)
 
     # The week being played right now: its first game has kicked off and its
     # last isn't long over. Only that week gets lineups carried forward — a
     # past season's empty weeks must never be filled in after the fact.
     active = set()
-    for r in conn.execute("SELECT DISTINCT ff_week FROM matchups WHERE season_id=?",
-                          (season_id,)).fetchall():
-        nflw = scoring.nfl_week_for(conn, season_id, r["ff_week"])
-        if nflw in slate:
-            progress.store_week_games(conn, season_id, r["ff_week"], slate[nflw])
-        k = kicks.get(nflw)
-        if k:
-            progress.store_kickoffs(conn, season_id, r["ff_week"], *k)
-            if k[0] <= now <= k[1] + ACTIVE_GRACE:
-                active.add(r["ff_week"])
+    for ff in ff_weeks:
+        k = kicks.get(scoring.nfl_week_for(conn, season_id, ff))
+        if k and k[0] <= now <= k[1] + ACTIVE_GRACE:
+            active.add(ff)
     conn.commit()
 
     weeks = sorted(active | {r["ff_week"] for r in conn.execute(
@@ -157,7 +178,9 @@ def run_current(conn, season_id: int, now: _dt.datetime | None = None,
             # Final means every one of the week's games is locked — its stats
             # complete in some source. Finalizing is one-way: it eliminates a
             # team and closes the week.
-            if n_games and all_ids <= progress.locked_game_ids(conn, season_id, ff):
+            if n_games and all_ids <= progress.locked_game_ids(conn, season_id, ff) and (
+                    not postseason.is_round(ff)
+                    or playoffs.ready_to_finalize(conn, season_id, ff, n_games)):
                 run_week(conn, season_id, ff, do_ingest=False, eliminate=True, carry=True)
                 progress.mark_finalized(conn, season_id, ff)
                 conn.commit()
@@ -197,6 +220,8 @@ def run_current(conn, season_id: int, now: _dt.datetime | None = None,
         # so this has to reach the site as words.
         return _note(conn, season_id, str(e), scored=scored, live=live)
 
+    # A week that just closed may set the playoff matchups, or crown a champion.
+    playoffs.sync(conn, season_id)
     _clear_note(conn, season_id)
     return {"scored": scored, "live": live, "note": None}
 

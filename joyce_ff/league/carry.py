@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from ..schedule import postseason
 from ..scoring import rules
 from . import repo
 
@@ -291,7 +292,9 @@ def carry_team(conn, sid: int, tid: int, wk: int) -> bool:
 
 def carry_forward(conn, season_id: int, ff_week: int) -> int:
     """Carry a lineup forward for every team without one this week. Returns how
-    many teams got one."""
+    many teams got one. Never in the playoffs: those rosters come from a draft."""
+    if postseason.is_round(ff_week):
+        return 0
     n = 0
     for r in conn.execute("SELECT id FROM teams WHERE season_id=? ORDER BY id",
                           (season_id,)).fetchall():

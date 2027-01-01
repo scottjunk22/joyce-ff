@@ -28,6 +28,8 @@ from __future__ import annotations
 import datetime as _dt
 from zoneinfo import ZoneInfo
 
+from ..schedule import postseason
+
 ET = ZoneInfo("America/New_York")
 
 
@@ -102,6 +104,10 @@ def kickoffs(conn, season_id: int, ff_week: int):
 #   * SCOREBOARD WEEK — the week the site opens to. Stays on the week just played
 #     (its results, and the "no lineup" reminders once the next week is up) until
 #     6am Central on the day the next week's first game kicks off — Thursday.
+# In the playoffs (FF weeks 17-20) both move together, 6am Central on that Tuesday:
+# there are no lineups to set, and everyone wants the new matchups. A round has
+# no matchups until the one before is final, so the site waits there if a game,
+# or a tie only the commissioner can settle, is still open.
 # Both come from the stored schedule kickoffs. A season whose last game is long
 # over, or whose kickoffs aren't known, keeps the plain stored current week.
 
@@ -143,6 +149,9 @@ def _week_clock(conn, season_id: int, now: _dt.datetime):
         if last is None or now < lineup_opens(last):
             break
         lineup = week
+        if postseason.is_round(week):
+            board = week
+            continue
         first = kicks[week][0]
         if first is not None and now >= max(scoreboard_switch(first), lineup_opens(last)):
             board = week
@@ -204,9 +213,33 @@ def games_to_watch(conn, season_id: int, now: _dt.datetime | None = None,
     return False
 
 
+def playoff_byes_key(season_id: int) -> str:
+    return f"playoff_byes:{season_id}"
+
+
 def bye_teams(conn, season_id: int, ff_week: int) -> set[str]:
+    """NFL teams on bye. In the playoffs that's the two top seeds, in the first
+    round only, worked out by playoffs.store_nfl_byes."""
+    if postseason.is_round(ff_week):
+        row = conn.execute("SELECT value FROM settings WHERE key=?",
+                           (playoff_byes_key(season_id),)).fetchone()
+        return set(filter(None, row["value"].split(","))) if row and ff_week == postseason.FIRST_ROUND else set()
     return {r["abbr"] for r in conn.execute(
         "SELECT abbr FROM nfl_teams WHERE season_id=? AND bye_ff_week=?", (season_id, ff_week))}
+
+
+def idle_teams(conn, season_id: int, ff_week: int) -> set[str]:
+    """NFL teams with no game this week: the byes, and in the playoffs everyone
+    who isn't in the round (once the NFL has listed all of its games)."""
+    idle = bye_teams(conn, season_id, ff_week)
+    if postseason.is_round(ff_week):
+        rows = conn.execute("SELECT home_team, away_team FROM nfl_week_games WHERE season_id=? AND ff_week=?",
+                            (season_id, ff_week)).fetchall()
+        if len(rows) >= postseason.NFL_GAMES[ff_week]:
+            playing = {t for r in rows for t in (r["home_team"], r["away_team"])}
+            idle |= {r["abbr"] for r in conn.execute("SELECT abbr FROM nfl_teams WHERE season_id=?",
+                                                     (season_id,))} - playing
+    return idle
 
 
 def store_week_games(conn, season_id: int, ff_week: int, games) -> None:
@@ -233,7 +266,8 @@ def _settled(conn, season_id: int, ff_week: int) -> bool:
 
 
 def _game_context(conn, season_id: int, ff_week: int):
-    """(settled, locked teams, bye teams, {team: (kickoff, final score posted)})."""
+    """(settled, locked teams, bye teams, {team: (kickoff, final score posted)},
+    teams with no game at all this week)."""
     # A game is over when EITHER source says so. The schedule's final flag comes
     # from nflverse, which posts scores up to an hour late — so with ESPN
     # locking games ~10 minutes after the whistle, "game over · scoring soon"
@@ -249,12 +283,12 @@ def _game_context(conn, season_id: int, ff_week: int):
         for t in (g["home_team"], g["away_team"]):
             games[t] = (ko, bool(g["final"]) or g["game_id"] in seen)
     return (_settled(conn, season_id, ff_week), locked_teams(conn, season_id, ff_week),
-            bye_teams(conn, season_id, ff_week), games)
+            bye_teams(conn, season_id, ff_week), games, idle_teams(conn, season_id, ff_week))
 
 
 def _state_for(nfl, ctx, now) -> dict:
     """Where one NFL team's game stands — the single rule behind every tag."""
-    settled, locked, byes, games = ctx
+    settled, locked, byes, games, idle = ctx
     ko = None
     if settled or nfl in locked:
         state = "final"
@@ -262,6 +296,8 @@ def _state_for(nfl, ctx, now) -> dict:
         state = "nogame"
     elif nfl in byes:
         state = "bye"
+    elif nfl in idle:
+        state = "nogame"
     else:
         ko, fin = games.get(nfl, (None, False))
         state = "over" if fin else ("playing" if ko and now >= ko else "upcoming")
@@ -319,7 +355,10 @@ def counts_visible(conn, season_id: int, ff_week: int, now: _dt.datetime | None 
     """Whether game cards show "N to play" yet: from noon Central on the week's
     Sunday (commissioner, 2026-09-15). Before then nearly everyone's players are
     still to play, and on a copied lineup the count reads as if the manager had
-    submitted one."""
+    submitted one. Always in the playoffs, where every roster comes from the
+    draft."""
+    if postseason.is_round(ff_week):
+        return True
     sunday = _week_sunday(conn, season_id, ff_week)
     if sunday is None:
         return True
@@ -353,7 +392,7 @@ def early_lineup_alerts(conn, season_id: int, ff_week: int,
 
     now = now or _dt.datetime.now(ET)
     sunday = _week_sunday(conn, season_id, ff_week)
-    if sunday is None:
+    if sunday is None or postseason.is_round(ff_week):    # no lineups to set in the playoffs
         return []
     games = sorted((_dt.datetime.fromisoformat(g["kickoff"]), g["away_team"], g["home_team"])
                    for g in conn.execute("SELECT home_team, away_team, kickoff FROM nfl_week_games "
@@ -391,7 +430,7 @@ def early_players(conn, season_id: int, ff_week: int,
     (before Sunday noon Central, _early_cutoff) and hasn't kicked off."""
     now = now or _dt.datetime.now(ET)
     sunday = _week_sunday(conn, season_id, ff_week)
-    if sunday is None:
+    if sunday is None or postseason.is_round(ff_week):
         return {}
     games = {}
     for g in conn.execute("SELECT home_team, away_team, kickoff FROM nfl_week_games "
@@ -442,7 +481,7 @@ def lineup_flags(conn, season_id: int, ff_week: int,
     in the commissioner tab."""
     now = now or _dt.datetime.now(ET)
     sunday = _week_sunday(conn, season_id, ff_week)
-    if sunday is None:
+    if sunday is None or postseason.is_round(ff_week):
         return {}
     morning = _dt.datetime.combine(sunday, _dt.time(8), CT)
     noon = _dt.datetime.combine(sunday, _dt.time(12), CT)
@@ -487,7 +526,8 @@ def starter_states(conn, season_id: int, ff_week: int, team_id: int,
            over      — final score posted, stats not locked yet ("scoring soon");
            upcoming  — hasn't kicked off (kickoff is its ISO time, if known);
            bye       — his NFL team has no game this week;
-           nogame    — he isn't on an NFL team we know of.
+           nogame    — he isn't on an NFL team we know of, or (playoffs) his team
+                       is out.
     Every starter who isn't final has a state other than "final", so a row the
     site leaves untagged is finished — including one that scored 0."""
     now = now or _dt.datetime.now(ET)
@@ -512,7 +552,7 @@ def statuses(conn, season_id: int, ff_week: int,
     now = now or _dt.datetime.now(ET)
     settled = _settled(conn, season_id, ff_week)
     locked = locked_teams(conn, season_id, ff_week)
-    byes = bye_teams(conn, season_id, ff_week)
+    byes = idle_teams(conn, season_id, ff_week)
     _, last = kickoffs(conn, season_id, ff_week)
     week_over = last is not None and now >= last
     adjusted = {r["team_id"] for r in conn.execute(

@@ -51,6 +51,33 @@
  .lflag{cursor:pointer;text-decoration:underline dotted}
  .earlyban{margin:0 0 10px}.elink{color:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
  .cnote{font-size:11px;color:var(--dim);padding:4px 10px}
+ /* Playoffs */
+ .pohd{grid-column:1/-1;font-weight:800;font-size:13px;letter-spacing:.06em;margin-top:4px}
+ .pohd.blue{color:var(--blue)}.pohd.red{color:var(--red)}
+ .seed{display:inline-block;min-width:19px;text-align:center;font-size:11px;font-weight:700;color:var(--dim);
+   border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-right:6px;font-variant-numeric:tabular-nums}
+ .game.po .r.win .nm{color:var(--good)} .game.po.wait{cursor:default}.game.po.wait:hover{border-color:var(--line)}
+ .tag-kept{font-size:10px;color:var(--good);border:1px solid var(--good);border-radius:5px;padding:0 5px;margin-left:4px;font-weight:700}
+ .pills{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+ .pill{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:999px;padding:5px 13px;font:inherit;font-size:13px;cursor:pointer}
+ .pill.on{background:var(--blue);border-color:var(--blue);color:#04121d;font-weight:700}
+ .pdup{border:1px solid var(--blue);border-radius:10px;padding:10px 12px;margin:10px 0;background:color-mix(in srgb,var(--blue) 11%,var(--panel))}
+ .pdup .a{font-size:12px;color:var(--dim)}.pdup .b{font-size:18px;font-weight:800;color:var(--bright)}.pdup .c{font-size:12.5px;margin-top:2px}
+ .pdlist{border:1px solid var(--line);border-radius:8px;max-height:236px;overflow:auto;overscroll-behavior:contain}
+ .pdrow{display:flex;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+ .pdrow:last-child{border-bottom:0}.pdrow:hover,.pdrow.top{background:var(--panel2)}
+ .pdrow .w{margin-left:auto;font-size:11.5px;color:var(--dim);text-align:right}
+ .pdrow.no{opacity:.55;cursor:not-allowed}.pdrow.taken .n{text-decoration:line-through}
+ .pdrow.sel{background:color-mix(in srgb,var(--good) 16%,var(--panel))}
+ .pdteams{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:9px;margin-top:10px}
+ .pdt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;font-size:12.5px}
+ .pdt.up{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+ .pdt .h{display:flex;justify-content:space-between;font-weight:700;font-size:13.5px;margin-bottom:3px}
+ .pdt .l{display:flex;gap:6px;align-items:baseline;line-height:1.75}.pdt .l .p{width:44px;color:var(--dim);font-size:10.5px;font-weight:700;flex:none}
+ .pdt .l .q{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pdx{margin-left:auto;background:none;border:0;color:var(--dim);font-size:16px;line-height:1;cursor:pointer;padding:0 4px}
+ .pdx:hover{color:var(--bad)}
+ @media(prefers-color-scheme:light){.pill.on{color:#fff}}
  /* One-week Blue race pop-up (raceMaybe). */
  .race{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px}
  .race .rp{background:var(--panel);border:1px solid var(--blue);border-radius:16px;max-width:370px;width:100%;max-height:92vh;max-height:92dvh;overflow:auto;outline:0}
@@ -344,16 +371,16 @@
 
  <div id="annBox" hidden></div>
 
- <h2>Standings</h2>
+ <h2 id="standHd">Standings</h2>
  <div class="leagues">
   <div class="lg blue"><div class="cap">BLUE CONFERENCE</div><div class="tblwrap"><table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>Conf</th><th>Conf PF<div class="under">PF/PA</div></th><th class="allpts">PF/PA</th></tr></thead><tbody id="blue"></tbody></table></div></div>
   <div class="lg red"><div class="cap">RED CONFERENCE</div><div class="tblwrap"><table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>Conf</th><th>Conf PF<div class="under">PF/PA</div></th><th class="allpts">PF/PA</th></tr></thead><tbody id="red"></tbody></table></div></div>
  </div>
- <p class="sub">Click a team for its roster. The <b>Lineup</b> and <b>Trade/Open</b> buttons each ask that team's PIN. <span style="color:var(--good);font-weight:700">Green</span> rank = top 8 → playoffs.<br>Ties: head-to-head among the tied teams, then conference record, then <b>Conf PF</b> (points scored in conference games). PF/PA is all games.</p>
+ <p class="sub" id="standNote">Click a team for its roster. The <b>Lineup</b> and <b>Trade/Open</b> buttons each ask that team's PIN. <span style="color:var(--good);font-weight:700">Green</span> rank = top 8 → playoffs.<br>Ties: head-to-head among the tied teams, then conference record, then <b>Conf PF</b> (points scored in conference games). PF/PA is all games.</p>
 
  <div class="elim" id="elimBox" style="margin-top:22px"></div>
 
- <h2>Transactions</h2>
+ <h2 id="txHd">Transactions</h2>
  <div class="leagues">
   <div class="txlist"><div class="cap" style="color:var(--blue)">BLUE</div><div id="txBlue"></div></div>
   <div class="txlist"><div class="cap" style="color:var(--red)">RED</div><div id="txRed"></div></div>
@@ -372,6 +399,7 @@
 /* CUR = the scoreboard week the site opens on; LW = the lineup week managers
    act on (lineups, trades, Opens). They move at different times — see the
    server's progress.py. */
+const NOTE_TIES=document.getElementById('standNote').innerHTML;
 let STATE=null, TEAMS={}, VIEW=null, CUR=null, LW=null, SEASON=null;
 /* Practice universe: served at /dark against a separate database. Rewriting
    /api/* here (rather than at every call site) keeps the two universes in sync
@@ -389,6 +417,9 @@ if(API){
   });
 }
 const $=id=>document.getElementById(id);
+/* Playoff rounds are stored as weeks 17-20 (server: schedule/postseason.py). */
+const PO={17:'Wild Card',18:'Divisional',19:'Conference',20:'Super Bowl'};
+const isPO=w=>!!PO[w], wkName=w=>PO[w]||'Week '+w, wkTag=w=>PO[w]||'W'+w;
 const TRI='<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.24 3.96 1.82 18.02A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.98L13.66 3.96a2 2 0 0 0-3.42 0z"/></svg>';
 const CHK='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M5 12l5 5L20 7"/></svg>';
 async function load(week, seasonId){
@@ -403,6 +434,13 @@ async function load(week, seasonId){
   buildSeasonPicker(); buildWeekPicker(); renderScores(); renderAnnouncements(); renderNextWeek(); renderEarly(); renderByes(); renderStandings(); renderElim(); renderTx();
   renderChrome();
   $('seasonlbl').textContent = STATE.season.label;
+  /* Once the playoffs are on there are no lineups to set and no Trades or Opens,
+     so those buttons go; the standings are final. */
+  const po=isPO(VIEW), over=isPO(LW);
+  $('standHd').textContent = po ? 'Final regular season standings' : 'Standings';
+  $('standNote').innerHTML = over ? NOTE_TIES.replace(/^.*?<span/,'Click a team for its roster. <span') : NOTE_TIES;
+  $('txHd').textContent = po ? 'Playoff transactions' : 'Transactions';
+  $('elimBox').hidden = po;
   /* Why the scoreboard is empty, when it is. A blank scoreboard and a
      scoreboard of real zeros look identical, so the reason gets said out loud
      rather than left for someone to guess at. */
@@ -414,7 +452,10 @@ async function load(week, seasonId){
   // (the next week's first game day), the page still shows the finished week —
   // say so, since nothing else on it says which week you're looking at.
   const finishedWeek = LW>CUR && VIEW===CUR;
-  $('upd').innerHTML = (finishedWeek ? `— Week ${VIEW} final` : '— updates as games finish')
+  const B=STATE.scoreboard, allIn=B.length&&B.every(g=>g.home.done&&g.away.done);
+  $('upd').innerHTML = (finishedWeek ? `— Week ${VIEW} final`
+      : po&&allIn ? `— ${PO[VIEW]} final` : po&&B.length&&!B.some(g=>g.rosters_in) ? `— ${PO[VIEW]} · rosters after the draft`
+      : '— updates as games finish')
     + (lu ? ' · last updated '+new Date(lu).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '');
 }
 function renderNoSeason(){
@@ -507,7 +548,7 @@ function renderAnnouncements(){
     +(older>0?`<button class="annmore" onclick="ANN_ALL=!ANN_ALL;renderAnnouncements()">${ANN_ALL?'Show fewer':`Show ${older} older announcement${older>1?'s':''}`}</button>`:'');
 }
 function buildWeekPicker(){
-  $('wk').innerHTML = STATE.season.weeks.map(w=>`<option value="${w}" ${w===VIEW?'selected':''}>${w}</option>`).join('');
+  $('wk').innerHTML = STATE.season.weeks.map(w=>`<option value="${w}" ${w===VIEW?'selected':''}>${PO[w]||w}</option>`).join('');
   $('wk').onchange = e => load(+e.target.value, SEASON);
 }
 /* Thursday banner (Tuesday 6am until kickoff): for each game before Sunday,
@@ -522,7 +563,12 @@ function renderEarly(){ const el=$('early'); if(!el) return;
   el.hidden=!E.length;
 }
 function renderScores(){
+  let group=null;
   $('scores').innerHTML = STATE.scoreboard.map(g=>{
+    /* A playoff round: Blue's games, then Red's. The Super Bowl is one card. */
+    const po=g.kind==='PLAYOFF', sb=po&&VIEW===20;
+    let head='';
+    if(po&&!sb&&g.home.conf!==group){ group=g.home.conf; head=`<div class="pohd ${group==='BLUE'?'blue':'red'}">${group}</div>`; }
     /* Final = both teams done: every starter's game locked, so the result is
        permanent and already on the records. Decided by the server. */
     const done = !!(g.home.done && g.away.done);
@@ -549,14 +595,16 @@ function renderScores(){
     /* The crossover (Weeks 5-15): the Blue team on its conference bye plays the
        Red one. Each name says which conference he's from. */
     const xc=t=>g.crossover?`<span class="xconf">${(TEAMS[t.id]||{}).conf==='RED'?'Red':'Blue'}</span>`:'';
-    const row=(t,win)=>`<div class="r ${win?'win':''}"><span class="nm">${t.name}${xc(t)}${crown(t.id)}${high(t)}</span>${flag(t)||tp(t)}${t.adjusted?'<span class="adj" title="commissioner-adjusted">adj</span>':''}<span class="s">${f(t.points)}</span></div>`;
+    const row=(t,win)=>`<div class="r ${win?'win':''}"><span class="nm">${po&&t.seed?`<span class="seed" title="seed">${t.seed}</span>`:''}${t.name}${sb?`<span class="xconf">${t.conf==='RED'?'Red':'Blue'}</span>`:''}${xc(t)}${crown(t.id)}${high(t)}</span>${flag(t)||tp(t)}${t.adjusted?'<span class="adj" title="commissioner-adjusted">adj</span>':''}<span class="s">${f(t.points)}</span></div>`;
     const label=done?'Final':g.crossover?'<span class="xover">crossover</span>':g.kind.toLowerCase();
-    return `<div class="game" onclick="boxScore(${g.home.id},${g.away.id},${done?1:0})">${row(g.home,hw)}${row(g.away,aw)}
-      <div class="meta"><span class="${done?'final':''}">${label} · Week ${VIEW}</span><span class="boxlink">box score ›</span></div>${tb?`<div class="tbnote">${tb.text}</div>`:''}</div>`;
+    const wait=po&&!g.rosters_in;            // nothing to open until the draft is posted
+    return `${head}<div class="game${po?' po':''}${wait?' wait':''}" ${wait?'':`onclick="boxScore(${g.home.id},${g.away.id},${done?1:0})"`}>${row(g.home,hw)}${row(g.away,aw)}
+      <div class="meta"><span class="${done?'final':''}">${po?(done?'Final · ':'')+PO[VIEW]:`${label} · Week ${VIEW}`}</span>${wait?'<span>rosters after the draft</span>':'<span class="boxlink">box score ›</span>'}</div>${tb?`<div class="tbnote">${tb.text}</div>`:''}</div>`;
   }).join('') || '<span class="sub">No games this week.</span>';
 }
 function renderByes(){
   const bs=STATE.byes||[];
+  if(isPO(VIEW)){ $('byes').innerHTML = bs.length ? `NFL first-round bye: ${bs.map(t=>`<span class="bt">${t}</span>`).join(' ')}` : ''; return; }
   $('byes').innerHTML = bs.length
     ? `On bye this week: ${bs.map(t=>`<span class="bt">${t}</span>`).join(' ')}`
     : `<span class="sub">No NFL teams on bye this week.</span>`;
@@ -573,8 +621,8 @@ function dueNotice(f){ const c=(f||{}).entry_due_cents||0; if(!c) return '';
 function teamRow(t){
   return `<tr class="${t.playoffs?'playoff':''}"><td>${t.seed}</td>
     <td><span class="tname" onclick="roster(${t.team_id})">${t.name}</span>${crown(t.team_id)}${dueTag(t.team_id)}
-    <span class="acts"><span class="chip" onclick="event.stopPropagation();lineupModal(${t.team_id})">Lineup</span>
-    <span class="chip" onclick="event.stopPropagation();txModal(${t.team_id})">Trade/Open</span></span></td>
+    ${isPO(LW)?'':`<span class="acts"><span class="chip" onclick="event.stopPropagation();lineupModal(${t.team_id})">Lineup</span>
+    <span class="chip" onclick="event.stopPropagation();txModal(${t.team_id})">Trade/Open</span></span>`}</td>
     <td>${t.wins}-${t.losses}</td><td>${t.conf_wins}-${t.conf_losses}</td>
     <td>${t.conf_pf.toFixed(0)}<div class="under">${t.pf.toFixed(0)}/${t.pa.toFixed(0)}</div></td><td class="allpts">${t.pf.toFixed(0)}/${t.pa.toFixed(0)}</td></tr>`;
 }
@@ -607,7 +655,7 @@ function moveWhen(at){
   const hm=d.toLocaleString([],{...CT,hour:'numeric',minute:'2-digit'});
   return `<span class="mvwhen">${day}, ${hm}</span>`;
 }
-function renderTx(){ const row=t=>`<div class="tx"><span><span class="wk">W${t.week}</span> ${txTag(t.type)}<b>${t.team}</b> — ${txSwap(t)}</span>${moveWhen(t.at)}</div>`;
+function renderTx(){ const row=t=>`<div class="tx"><span><span class="wk">${wkTag(t.week)}</span> ${txTag(t.type)}<b>${t.team}</b> — ${txSwap(t)}</span>${moveWhen(t.at)}</div>`;
   $('txBlue').innerHTML=STATE.transactions.BLUE.map(row).join('')||'<div class="tx sub">none</div>';
   $('txRed').innerHTML=STATE.transactions.RED.map(row).join('')||'<div class="tx sub">none</div>'; }
 
@@ -690,7 +738,7 @@ async function boxScore(homeId,awayId,final){
   const entry=x=>{ if(x.empty) return `<div class="srow"><span class="slot">${x.slot_shown}</span><span class="nm sub">no starter</span><span class="pts">0</span></div>`;
     const rent=x.is_rental&&x.covering_name, fx=!!x.fills_as, has=(counts(x)&&(x.breakdown||[]).length)||rent||fx;
     return `<div class="srow ${has?'bdrow':''}${fx?' fxrow':''}" ${has?'onclick="toggleBd(this)"':''}><span class="slot">${x.slot_shown||x.roster_slot}</span>`
-      +`<span class="nm${rent||fx?' oneline':''}">${has?'<span class="ci">▸</span>':''}${x.display}${fx?` <span class="tag-traded">${x.fills_as}</span>`:''}${x.is_rental?' <span class="tag-open">OPEN</span>':''}${x.traded?' <span class="tag-traded">TRADED</span>':''}${x.new?' <span class="tag-new">NEW</span>':''}${stTag(x)}${rent?` <span class="sub">· ${x.covering_short}</span>`:''}${fx?` <span class="sub">· ${x.flex_short}</span>`:''}</span>`
+      +`<span class="nm${rent||fx?' oneline':''}">${has?'<span class="ci">▸</span>':''}${x.display}${fx?` <span class="tag-traded">${x.fills_as}</span>`:''}${x.is_rental?' <span class="tag-open">OPEN</span>':''}${x.traded?' <span class="tag-traded">TRADED</span>':''}${x.new?' <span class="tag-new">NEW</span>':''}${x.kept?' <span class="tag-kept">kept</span>':''}${stTag(x)}${rent?` <span class="sub">· ${x.covering_short}</span>`:''}${fx?` <span class="sub">· ${x.flex_short}</span>`:''}</span>`
       +`<span class="pts${counts(x)?'':' prov'}">${counts(x)?(x.points||0).toFixed(0):'–'}</span></div>`
       +(has?`<div class="bd" style="display:none">${bdLines(x)}</div>`:'');};
   const col=(t,cls,won)=>`<div class="boxcol ${cls} ${won?'won':''}"><div class="bh"><span>${t.name}${crownFor(t.titles)}</span><span class="tot">${tot(t).toFixed(0)}</span></div>`
@@ -700,7 +748,7 @@ async function boxScore(homeId,awayId,final){
     +(t.carried_from&&(t.lineup_notice||{}).sunday_morning?`<div class="cnote">last week's lineup</div>`:'')
     +(t.adjusted?`<div class="bdline" style="color:var(--warn);padding-left:10px">⚠ commissioner-adjusted total; player lines are the raw scores</div>`:'')
     +`</div>`;
-  openM(`<h3>Box Score <span class="sub">· Week ${VIEW}</span>${tie?` <span class="sub">·</span> <span class="tielbl">${TB?TB.text:'Tie'}</span>`:''}</h3><div class="box" style="margin-top:8px">${col(h,'home',hw)}${col(a,'away',aw)}</div>`);
+  openM(`<h3>Box Score <span class="sub">· ${wkName(VIEW)}</span>${tie?` <span class="sub">·</span> <span class="tielbl">${TB?TB.text:'Tie'}</span>`:''}</h3><div class="box" style="margin-top:8px">${col(h,'home',hw)}${col(a,'away',aw)}</div>`);
 }
 async function roster(id){ const d=await (await fetch(`/api/team/${id}/detail?week=${VIEW}&season=${SEASON}`)).json();
   // A rental sits directly under the bye player it covers, so who covers whom
@@ -709,7 +757,7 @@ async function roster(id){ const d=await (await fetch(`/api/team/${id}/detail?we
   const openRow=o=>`<div class="srow covrow"><span class="slot"></span><span class="nm"><span class="covarrow">↳</span> ${o.name}${o.team&&o.name.indexOf(o.team)<0?` <span class="team">${o.team}</span>`:''} <span class="tag-open">OPEN</span> <span class="sub">· this week only</span></span></div>`;
   const rows=d.roster.map(r=>{
     const covers=opens.filter((o,i)=>!used.has(i)&&o.covering===r.asset_ref&&o.position===r.slot&&used.add(i));
-    return `<div class="srow"><span class="slot">${r.slot}</span><span class="nm">${r.name}${r.kind==='PLAYER'&&r.team?` <span class="team">${r.team}</span>`:''}${r.bye?` <span class="tag-bye">BYE</span>`:''}</span></div>`
+    return `<div class="srow"><span class="slot">${r.slot}</span><span class="nm">${r.name}${r.kind==='PLAYER'&&r.team?` <span class="team">${r.team}</span>`:''}${r.bye?` <span class="tag-bye">BYE</span>`:''}${r.kept?' <span class="tag-kept">kept</span>':''}${isPO(VIEW)&&r.new?' <span class="tag-new">NEW</span>':''}</span></div>`
       +covers.map(openRow).join('');}).join('');
   const openRows=opens.filter((o,i)=>!used.has(i)).map(o=>`<div class="srow"><span class="slot">${o.position}</span><span class="nm">${o.name} <span class="tag-open">OPEN</span></span></div>`).join('');
   const b=c=>`$${(Math.abs(c)/100).toFixed(0)}`;
@@ -719,12 +767,12 @@ async function roster(id){ const d=await (await fetch(`/api/team/${id}/detail?we
     : `<span class="fbal paid">settled</span>`;
   const fees = `<div class="fees"><div class="fhd"><span>Account <span class="sub">· ${f.free_used}/5 free trades used</span></span>${balTxt}</div>`
     +`<div class="frow"><span>Entry fee</span><span>${b(f.entry_fee_cents)}</span></div>`
-    +d.history.map(h=>`<div class="frow"><span>W${h.week} ${txTag(h.type)}${txSwap(h)} ${moveWhen(h.at)}</span><span>${h.fee?b(h.fee):'<span class="sub">free</span>'}</span></div>`).join('')
+    +d.history.map(h=>`<div class="frow"><span>${wkTag(h.week)} ${txTag(h.type)}${txSwap(h)} ${moveWhen(h.at)}</span><span>${h.fee?b(h.fee):'<span class="sub">free</span>'}</span></div>`).join('')
     +(d.payments||[]).map(p=>`<div class="frow"><span>✓ payment${p.note?` <span class="sub">(${p.note})</span>`:''}</span><span class="paid">−${b(p.amount_cents)}</span></div>`).join('')
     +(f.pool_cents?`<div class="frow"><span>🏆 Week 15 winnings</span><span class="paid">−${b(f.pool_cents)}</span></div>`:'')
     +(f.high_score_cents?`<div class="frow"><span>⭐ Weekly high score <span class="sub">· ${(f.high_scores||[]).map(h=>'Wk '+h.week+(h.tie?' (tie)':'')).join(', ')}</span></span><span class="paid">−${(c=>`$${(c/100).toFixed(c%100?2:0)}`)(f.high_score_cents)}</span></div>`:'')
     +`</div>`;
-  openM(`<h3>${d.name} — Roster</h3><div style="margin-top:10px">${rows}</div>${openRows?`<div class="sub" style="margin-top:10px">Open this week (1-week rentals)</div>${openRows}`:''}${fees}${pinBox(id)}`);
+  openM(`<h3>${d.name} — ${isPO(VIEW)?(d.final_roster?'Final regular season roster':PO[VIEW]+' roster'):'Roster'}</h3><div style="margin-top:10px">${rows}</div>${openRows?`<div class="sub" style="margin-top:10px">Open this week (1-week rentals)</div>${openRows}`:''}${fees}${pinBox(id)}`);
 }
 /* Manager PIN. Unclaimed + window open -> set one. Claimed -> change it (needs
    the current PIN). Forgotten PINs are a commissioner reset, by design: PINs are
@@ -1149,7 +1197,7 @@ async function sendTx(){
 let COMMISH_PC='';
 function commishModal(){ openM(`<h3>🛠 Commissioner <span class="sub">Steve &amp; Scott</span></h3>
    <div class="pass"><span>Commissioner passcode:</span><input type="password" id="cpc" placeholder="your passcode" value="${COMMISH_PC}"><button class="btn" onclick="commishUnlock()">Sign in</button></div>
-   <div id="commBody"><div class="sub">Sign in to edit team names and numbers, manage PINs, correct a week's score, and record payments. Score/balance shown are for the week selected up top (${VIEW!=null?'Week '+VIEW:'current'}).</div></div>`); }
+   <div id="commBody"><div class="sub">Sign in to edit team names and numbers, manage PINs, correct a week's score, and record payments. Score/balance shown are for the week selected up top (${VIEW!=null?wkName(VIEW):'current'}).</div></div>`); }
 function commishUnlock(){ COMMISH_PC=$('cpc').value; renderCommish(); }
 /* Read the passcode box at the moment we act. It used to be captured only by
    pressing Sign in, so typing the passcode and going straight to a button next
@@ -1170,19 +1218,19 @@ function renderCommish(){ if(!$('commBody')) return;   // modal closed — nothi
       <td style="white-space:nowrap">${t.pin_open?`<span class="sub">waiting for manager</span> <button class="chip" onclick="teamPin(${t.team_id},'close-pin')">close</button>`
         :t.has_pin?`<button class="chip" onclick="resetPin(${t.team_id},'${t.name.replace(/'/g,"\\'")}')">Reset PIN</button>`
         :`<button class="chip" onclick="teamPin(${t.team_id},'open-pin')">Open PIN</button>`}</td>
-      <td><input id="sc_${t.team_id}" style="width:42px" placeholder="${sc==null?'—':(+sc).toFixed(0)}"><button class="chip" onclick="setScore(${t.team_id})">set</button></td>
+      <td>${isPO(VIEW)&&!(t.team_id in scoreMap)?'':`<input id="sc_${t.team_id}" style="width:42px" placeholder="${sc==null?'—':(+sc).toFixed(0)}"><button class="chip" onclick="setScore(${t.team_id})">set</button>`}</td>
       <td>${bal(f.net_cents)}</td>
       <td><input id="pay_${t.team_id}" style="width:36px" placeholder="$"><button class="chip" onclick="applyPay(${t.team_id})">pay</button></td></tr>`;};
   // Order these rows by Team #, not by name — this is the setup table, and the
   // standings' name order reads as 1, 10, 11, 2 which looks broken.
   const byNum=ts=>[...ts].sort((a,b)=>(a.team_number??99)-(b.team_number??99));
   const table=(teams,label,color)=>`<div style="margin:12px 0 4px;font-weight:800;color:${color}">${label}</div>`
-    +`<div style="overflow-x:auto"><table class="feetable"><thead><tr><th>Team</th><th>#</th><th>PIN</th><th>Score W${VIEW}</th><th>Balance</th><th>Pay</th></tr></thead><tbody>`
+    +`<div style="overflow-x:auto"><table class="feetable"><thead><tr><th>Team</th><th>#</th><th>PIN</th><th>Score ${wkTag(VIEW)}</th><th>Balance</th><th>Pay</th></tr></thead><tbody>`
     +teams.map(row).join('')+`</tbody></table></div>`;
   const txs=[...STATE.transactions.BLUE,...STATE.transactions.RED].sort((a,b)=>b.id-a.id);
   const txSection = txs.length ? `<div style="margin:14px 0 4px;font-weight:800">Recent moves <span class="sub">— convert a mis-toggled Trade/Open, or reverse it</span></div>`
-    +txs.map(t=>`<div class="frow"><span><span class="wk">W${t.week}</span> ${txTag(t.type)}<b>${t.team}</b> — ${txSwap(t)}</span>
-      <span style="display:flex;gap:5px;white-space:nowrap"><button class="chip" onclick="convertTx(${t.id},'${t.type}')">→ ${t.type==='TRADE'?'Open':'Trade'}</button><button class="chip" style="border-color:var(--bad);color:var(--bad)" onclick="reverseTx(${t.id})">reverse</button></span></div>`).join('')
+    +txs.map(t=>`<div class="frow"><span><span class="wk">${wkTag(t.week)}</span> ${txTag(t.type)}<b>${t.team}</b> — ${txSwap(t)}</span>
+      <span style="display:flex;gap:5px;white-space:nowrap">${isPO(t.week)?'':`<button class="chip" onclick="convertTx(${t.id},'${t.type}')">→ ${t.type==='TRADE'?'Open':'Trade'}</button>`}<button class="chip" style="border-color:var(--bad);color:var(--bad)" onclick="reverseTx(${t.id})">reverse</button></span></div>`).join('')
     +`<div class="sub" style="margin-top:6px">To fix the wrong player: reverse the move, then redo it correctly from the team's Trade/Open button.</div>` : '';
   const allT=[...STATE.standings.BLUE,...STATE.standings.RED];
   const noPin=allT.filter(t=>!t.has_pin);
@@ -1229,12 +1277,15 @@ function renderCommish(){ if(!$('commBody')) return;   // modal closed — nothi
      week at a glance, the tool he uses, the teams, and everything occasional
      folded away at the bottom. */
   const att=[
-    ...TD.map(t=>`<div class="catt"><div class="ct">⚖ Tie to decide · Week ${t.week} · ${t.home} vs ${t.away}</div>`
+    ...(STATE.playoff_problems||[]).map(q=>`<div class="catt"><div class="ct">🏈 ${q.title}</div><div class="cd">${q.text}</div>`
+      +`<div class="cbtns">${q.kind==='order'?q.teams.map(t=>`<button class="btn" onclick="poOrder('${q.pool}',${t.id})">${t.name}</button>`).join('')
+        :`<button class="btn" onclick="poDraft()">Open the playoff draft</button>`}</div></div>`),
+    ...TD.map(t=>`<div class="catt"><div class="ct">⚖ Tie to decide · ${wkName(t.week)} · ${t.home} vs ${t.away}</div>`
       +`<div class="cd">${t.why} <span class="sub">— until you pick, it doesn't count on either team's record.</span></div>`
       +`<div class="cbtns"><button class="btn" onclick="decideTie(${t.week},${t.home_id},${t.away_id},${t.home_id})">${t.home} wins</button>`
       +`<button class="btn" onclick="decideTie(${t.week},${t.home_id},${t.away_id},${t.away_id})">${t.away} wins</button></div></div>`),
     ...SC.map(c=>{const a=(+c.locked_points).toFixed(0), b=(+c.other_points).toFixed(0);
-      return `<div class="catt"><div class="ct">⚠ Stat check · Week ${c.w} · ${c.name}</div>`
+      return `<div class="catt"><div class="ct">⚠ Stat check · ${wkName(c.w)} · ${c.name}</div>`
       +`<div class="cd">Posted ${a} points. The second stat source (${c.source}) says ${b}.</div>`
       +`<div class="cbtns"><button class="btn" onclick="settleCheck(${c.id},'change',${b})">Change to ${b}</button>`
       +`<button class="btn" onclick="settleCheck(${c.id},'keep',${a})">Keep ${a}</button></div></div>`;}),
@@ -1244,7 +1295,10 @@ function renderCommish(){ if(!$('commBody')) return;   // modal closed — nothi
     +(att.length?att.join(''):`<div class="cclear">✓ Nothing needs your attention</div>`);
   const pinGlance=noPin.length?ctile('pinmiss',`${allT.length-noPin.length} of ${allT.length}`,'manager PINs set',
     `<div class="nchips">${noPin.map(t=>`<span class="nchip">${TRI} ${t.name}${pinTag(t)}</span>`).join('')}</div>`,'','k-pins','🔑'):'';
-  const thisWeek=`<div class="csec">This week</div>${lsum}${pinGlance}`
+  const P=STATE.playoffs, poTools=!P?'':`<div class="csec">Playoffs</div><div style="display:flex;gap:8px;flex-wrap:wrap">`
+    +`<button class="cbig" onclick="poDraft()">🏈 ${P.name} draft<span>${P.pools.map(x=>`${P.pools.length>1?x.label+' ':''}${x.posted?'posted ✓':'not posted yet'}`).join(' · ')}</span></button>`
+    +(P.pools.some(x=>x.posted)?`<button class="cbig" onclick="poMove()">⇄ Playoff transaction<span>Drop one player for another, for a team still playing</span></button>`:'')+`</div>`;
+  const thisWeek=`${poTools}<div class="csec">This week</div>${lsum}${pinGlance}`
     +`<div class="cglance cchk k-checks"><div class="cl" style="width:100%"><span class="cic">🔍</span>Scores double-checked against a second source (nflverse)</div><div id="checksBox" style="width:100%"><span class="sub">loading…</span></div></div>`;
   const tools=`<div class="csec">Tools</div><button class="cbig" onclick="weeklyPoints()">📋 Weekly points<span>Every player's points and who owned him</span></button>`;
   /* Money (Scott, 2026-09-24): what's come in, what's still out, and the record
@@ -1259,7 +1313,7 @@ function renderCommish(){ if(!$('commBody')) return;   // modal closed — nothi
     +cfold('earlier','Earlier score checks',`<div id="earlierBox"><span class="sub">loading…</span></div>`)
     +cfold('moves','Recent moves and entries for managers',(txSection||'<div class="sub">No moves yet.</div>')+`<div id="auditBox"></div>`)
     +cfold('moveall','All moves this season<span id="allMovesN"></span>',`<div id="allMovesBox"><span class="sub">loading…</span></div>`)
-    +cfold('act','Acting for a manager — how to',`<div class="sub">Open the team on the main page and use its <b>Lineup</b> or <b>Trade/Open</b> button exactly as a manager would — enter <b>your commissioner passcode</b> where it asks for the PIN. You can also set past weeks and start players whose game has already kicked off: sign in here first and those players stay changeable for you, where a manager sees them locked.</div>`)
+    +(isPO(LW)?'':cfold('act','Acting for a manager — how to',`<div class="sub">Open the team on the main page and use its <b>Lineup</b> or <b>Trade/Open</b> button exactly as a manager would — enter <b>your commissioner passcode</b> where it asks for the PIN. You can also set past weeks and start players whose game has already kicked off: sign in here first and those players stay changeable for you, where a manager sees them locked.</div>`))
     +cfold('pins','PIN setup (draft day)',pinBar)
     +cfold('season','Season setup — team names, new or delete season',lockBar+seasonBar)
     +`</div>`;
@@ -1279,7 +1333,7 @@ function annPanel(){
   return `<div class="annf">
     <input id="annTitle" maxlength="80" placeholder="Headline (optional)" value="${escH(ANN.title)}" oninput="ANN.title=this.value">
     <textarea id="annBody" maxlength="1500" placeholder="Write your announcement" oninput="ANN.body=this.value">${escH(ANN.body)}</textarea>
-    <div class="annbar"><span class="sub">${editing?'Changing an announcement that is already posted.':'Shows on the main page for everyone, under the scoreboard.'}</span>
+    <div class="annbar"><span class="sub">${editing?'Changing an announcement that is already posted.':isPO(LW)?'Shows on the playoff pages only. Regular-season announcements stay with the regular season.':'Shows on the main page for everyone, under the scoreboard.'}</span>
       ${editing?`<button class="chip" onclick="annCancel()">Cancel</button>`:''}
       <button class="btn" onclick="annSave(this)">${editing?'Save changes':'Post'}</button></div>
     ${list.length?`<div class="sub" style="margin:12px 0 2px;font-weight:700">Posted — the two newest show; older ones are behind a link</div>${rows}`:''}
@@ -1289,7 +1343,7 @@ function annRedraw(j){ STATE.announcements=j.announcements; renderAnnouncements(
 async function annSave(btn){
   if(!ANN.body.trim()){ alert('⚠ Write a message first — the announcement is empty.'); return; }
   if(btn){ btn.disabled=true; }                       // one press, one post
-  const j=await apost('/api/admin/announcement'+(ANN.id!=null?'/'+ANN.id:''),{title:ANN.title,body:ANN.body});
+  const j=await apost('/api/admin/announcement'+(ANN.id!=null?'/'+ANN.id:''),{title:ANN.title,body:ANN.body,week:VIEW});
   if(!j){ if(btn) btn.disabled=false; return; }       // refused: his words are still in the boxes
   ANN={id:null,title:'',body:''}; annRedraw(j);
 }
@@ -1301,7 +1355,7 @@ function annCancel(){ ANN={id:null,title:'',body:''}; renderCommish(); }
 async function annRemove(id){ const a=(STATE.announcements||[]).find(x=>x.id===id); if(!a) return;
   const what=a.title||(a.body.length>60?a.body.slice(0,60)+'…':a.body);
   if(!confirm(`Remove this announcement from the main page?\n\n"${what}"`)) return;
-  const j=await apost(`/api/admin/announcement/${id}/delete`,{}); if(!j) return;
+  const j=await apost(`/api/admin/announcement/${id}/delete`,{week:VIEW}); if(!j) return;
   if(ANN.id===id) ANN={id:null,title:'',body:''};
   annRedraw(j);
 }
@@ -1327,7 +1381,7 @@ async function settleCheck(id,action,pts){
   const j=await apost(`/api/admin/stat-check/${id}`,{action,season:SEASON}); if(!j) return;
   await load(VIEW,SEASON); commishModal(); renderCommish(); }
 async function dismissCheckWeek(week){
-  if(!confirm(`Dismiss Week ${week}'s double-check?\n\nThe games nflverse never posted stay unchecked; the week just stops being listed at the top.`)) return;
+  if(!confirm(`Dismiss the ${wkName(week)} double-check?\n\nThe games nflverse never posted stay unchecked; the week just stops being listed at the top.`)) return;
   const j=await apost('/api/admin/score-checks/dismiss',{week,season:SEASON}); if(j) loadScoreChecks(); }
 /* The double-check list: up to 3 weeks on top, the rest under Earlier score checks. */
 async function loadScoreChecks(){
@@ -1341,7 +1395,7 @@ async function loadScoreChecks(){
     const games=shown.map(gameRow).join('')
       +(more.length?cfold('more'+w.week,`+ ${more.length} more checked`,more.map(gameRow).join(''),'cmini'):'');
     const all=w.checked===w.total;
-    const head=`<span class="cwk">Week ${w.week}</span>`
+    const head=`<span class="cwk">${wkName(w.week)}</span>`
       +(all?`<span class="cok">✓ all ${w.total} games</span>`:`<span><b>${w.checked} of ${w.total}</b> games</span>`)
       +(w.differences?`<span class="sub">· ${w.differences} difference${w.differences>1?'s':''}</span>`:'')
       +(w.unchecked.length?`<span class="sub">· ${w.unchecked.join(', ')} couldn't be checked${w.dismissed?' · dismissed':''}</span>`:'')
@@ -1355,8 +1409,8 @@ async function loadScoreChecks(){
 async function loadAudit(){
   const box=$('auditBox'); if(!box) return;
   const j=await apost('/api/admin/audit',{}); if(!j||!box) return;
-  const rows=[...(j.transactions||[]).map(t=>`<div class="frow"><span><span class="wk">W${t.week}</span> ${txTag(t.type)}<b>${t.team}</b></span><span class="sub">entered by ${t.entered_by}</span></div>`),
-              ...(j.lineups||[]).map(l=>`<div class="frow"><span><span class="wk">W${l.week}</span> <b>${l.team}</b> lineup</span><span class="sub">entered by ${l.by}</span></div>`)];
+  const rows=[...(j.transactions||[]).map(t=>`<div class="frow"><span><span class="wk">${wkTag(t.week)}</span> ${txTag(t.type)}<b>${t.team}</b></span><span class="sub">entered by ${t.entered_by}</span></div>`),
+              ...(j.lineups||[]).map(l=>`<div class="frow"><span><span class="wk">${wkTag(l.week)}</span> <b>${l.team}</b> lineup</span><span class="sub">entered by ${l.by}</span></div>`)];
   box.innerHTML = rows.length
     ? `<div style="margin-top:8px;font-weight:800;font-size:12px">Entered on a manager's behalf <span class="sub">(only you see this)</span></div>`+rows.join('')
     : `<div class="sub" style="margin-top:6px">Nothing entered on a manager's behalf yet.</div>`;
@@ -1374,7 +1428,7 @@ async function loadAllMoves(){
   // When, Central, and quiet about it: this is the column you look at only when
   // you're asking "which night was that?" (Scott, 2026-09-22).
   let out='', wk=null;
-  mv.forEach(m=>{ if(m.week!==wk){ wk=m.week; out+=`<div class="mvwk">Week ${wk}</div>`; }
+  mv.forEach(m=>{ if(m.week!==wk){ wk=m.week; out+=`<div class="mvwk">${wkName(wk)}</div>`; }
     out+=`<div class="frow"><span>${txTag(m.type)}<b>${m.team}</b> — ${txSwap(m)}</span>${moveWhen(m.at)}</div>`; });
   $('allMovesBox').innerHTML=out;
 }
@@ -1493,7 +1547,7 @@ async function newSeason(){ const yr=prompt('Start a new season — enter the st
     +(j.ff_start_nfl_week===1?`\n\n🧪 Practice season: FF Week 1 = NFL Week 1, so scoring can be rehearsed from the season opener. (The real league starts at NFL Week 3.)`:'')
     +`\n\nThe site will reload on the new season.`); location.reload(); } }
 async function applyPay(id){ const a=$('pay_'+id).value; if(!a)return; const j=await apost(`/api/team/${id}/payment`,{amount_cents:Math.round(parseFloat(a)*100),note:'commissioner'}); if(j){alert('Payment recorded');await load(VIEW, SEASON);renderCommish();} }
-async function setScore(id){ const v=$('sc_'+id).value; if(v==='')return; const j=await apost(`/api/admin/team/${id}/score`,{week:VIEW,points:parseFloat(v)}); if(j){alert('Score set for Week '+VIEW);await load(VIEW, SEASON);renderCommish();} }
+async function setScore(id){ const v=$('sc_'+id).value; if(v==='')return; const j=await apost(`/api/admin/team/${id}/score`,{week:VIEW,points:parseFloat(v)}); if(j){alert('Score set for '+wkName(VIEW));await load(VIEW, SEASON);renderCommish();} }
 async function openConfPins(cc){
   const label=cc==='BLUE'?'Blue':'Red';
   if(!confirm(`Open PIN setup for ${label}?\n\nEvery ${label} team without a PIN can set one — at the draft or later from home. Each team closes as soon as its PIN is set. ${label==='Blue'?'Red':'Blue'} teams stay closed.`)) return;
@@ -1535,7 +1589,7 @@ function wpOwners(r){
 function renderWP(){
   const tabs=[['C','Coach'],['K','K'],['DEF/ST','DEF/ST'],['QB','QB'],['RB','RB'],['R','R']];
   const last=Math.max(LW||1, STATE.season.current||1, ...(STATE.season.weeks||[1]));
-  const weeks=Array.from({length:last},(_,i)=>last-i);      // most recent first
+  const weeks=Array.from({length:last},(_,i)=>last-i).filter(w=>w!==16);   // most recent first; 16 is the off week
   let rows=WP.rows.map((r,i)=>({...r,i})).filter(r=>r.slot===WP.tab);
   if(WP.q){ const s=WP.q.toLowerCase(); rows=rows.filter(r=>r.name.toLowerCase().includes(s)||r.team.toLowerCase().includes(s)||r.owners.some(o=>o.team.toLowerCase().includes(s))); }
   const pts=r=>r.points==null?-1:r.points;
@@ -1550,7 +1604,7 @@ function renderWP(){
   openM(`<h3>📋 Weekly points <span class="sub">· commissioner only</span></h3>
     <div class="sub" style="margin:4px 0 8px">Every team unit, and every RB and receiver who recorded a stat. “Owned by” is who held him that week; OPEN is a one-week rental.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-      <label class="sub">Week <select onchange="WP.week=+this.value;WP.open=-1;loadWP()">${weeks.map(w=>`<option ${w===WP.week?'selected':''}>${w}</option>`).join('')}</select></label>
+      <label class="sub">Week <select onchange="WP.week=+this.value;WP.open=-1;loadWP()">${weeks.map(w=>`<option value="${w}" ${w===WP.week?'selected':''}>${PO[w]||w}</option>`).join('')}</select></label>
       <label class="sub">Sort <select onchange="WP.sort=this.value;renderWP()">
         <option value="points" ${WP.sort==='points'?'selected':''}>Points</option>
         <option value="name" ${WP.sort==='name'?'selected':''}>Name A–Z</option>
@@ -1561,15 +1615,177 @@ function renderWP(){
     <div style="overflow-x:auto"><table class="feetable" style="width:100%"><thead><tr><th>Name</th><th>NFL</th><th style="text-align:right">Pts</th><th>Owned by</th></tr></thead><tbody>${body}</tbody></table></div>
     <div style="margin-top:10px"><button class="chip" onclick="commishModal();renderCommish()">← Back to Commissioner</button></div>`);
 }
+/* ---- Playoff draft (commissioner). His dad writes the picks down at the draft;
+   they're entered here afterwards, or live. Every tap is saved as it's made, so
+   closing the window loses nothing. Managers see none of it until it's posted. */
+let PD={pool:null,b:null,step:null,team:null,up:null,q:'',pos:'',busy:false};
+const PSLOTS=['C','K','DEF/ST','QB','RB','RB','R','R','R'], PPOS=['C','K','DEF/ST','QB','RB','R'];
+async function pdPost(what,body={}){
+  if(PD.busy) return null;                          // one press, one pick
+  PD.busy=true;
+  try{ const j=await apost('/api/admin/playoffs/'+what,{pool:PD.pool,...body}); if(j) PD.b=j.board; return j; }
+  finally{ PD.busy=false; }
+}
+async function poDraft(pool){
+  PD={pool:pool||null,b:null,step:null,team:null,up:null,q:'',pos:'',busy:false};
+  if(!await pdPost('board')) return;
+  PD.pool=PD.b.pool;
+  const picked=PD.b.teams.some(t=>t.roster.some(r=>!r.kept));
+  PD.step=PD.b.max_keepers&&!picked&&!PD.b.posted?1:2;
+  renderPD();
+}
+async function poOrder(pool,team){
+  const j=await apost('/api/admin/playoffs/order',{pool,team}); if(!j) return;
+  await load(VIEW,SEASON); commishModal(); renderCommish();
+}
+const pdMine=(t,slot)=>t.roster.filter(r=>r.slot===slot).length;
+const pdNeeds=t=>PPOS.map(s=>[s,PD.b.caps[s]-pdMine(t,s)]).filter(x=>x[1]>0).map(([s,n])=>n>1?`${n} ${s}`:s).join(', ');
+const pdUp=()=>PD.b.teams.find(t=>t.id===(PD.up||PD.b.up));
+/* A unit beside its position label is just the club: "SF", not "SF C". */
+const pdName=x=>escH(['RB','R'].includes(x.slot)?x.name:x.team);
+const pdKey=x=>x.slot+'|'+x.ref;
+/* Words in the name that START with what's typed come first, then the rest. */
+function pdFind(list,q,pos){
+  q=q.trim().toLowerCase();
+  const out=list.filter(x=>(!pos||x.slot===pos)&&(!q||x.name.toLowerCase().includes(q)||(x.team||'').toLowerCase()===q));
+  const rank=x=>x.name.toLowerCase().split(/[\s'-]+/).some(w=>w.startsWith(q))?0:1;
+  return q?out.map((x,i)=>[rank(x),i,x]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]):out;
+}
+function pdList(){
+  const t=pdUp(), owner={}; PD.b.teams.forEach(o=>o.roster.forEach(r=>owner[pdKey(r)]=o.name));
+  const found=pdFind(PD.b.assets,PD.q,PD.pos), shown=found.slice(0,40); let top=false;
+  PD.top=null;
+  return shown.map(x=>{
+    const own=owner[pdKey(x)], full=t&&pdMine(t,x.slot)>=PD.b.caps[x.slot], ok=t&&!own&&!full;
+    const first=ok&&!top&&PD.q.trim(); if(first){ top=true; PD.top=x; }
+    return `<div class="pdrow${own?' taken':''}${ok?'':' no'}${first?' top':''}" ${ok?`onclick="pdPick('${x.slot}','${x.ref}')"`:''}><span class="poschip">${x.slot}</span>`
+      +`<span class="n">${pdName(x)}${['RB','R'].includes(x.slot)?` <span class="team">${x.team||''}</span>`:''}</span>${x.bye?'<span class="tag-bye">first-round bye</span>':''}`
+      +`<span class="w">${own?escH(own):full?'spot is full':first?'Enter ↵':''}</span></div>`; }).join('')
+    +(found.length>40?`<div class="sub" style="padding:7px 10px">${found.length-40} more — keep typing to narrow it down</div>`:'')
+    ||'<div class="sub" style="padding:12px">No one matches. Only players on NFL teams still in the playoffs are listed.</div>';
+}
+function pdFilter(v){ PD.q=v; $('pdl').innerHTML=pdList(); }
+async function pdPick(slot,ref){
+  const t=pdUp(); if(!t) return;
+  if(!await pdPost('pick',{team:t.id,slot,ref})) return;
+  PD.up=null; PD.q=''; renderPD(); const e=$('pdq'); if(e) e.focus();
+}
+async function pdRemove(ev,id){ ev.stopPropagation(); if(await pdPost('remove',{id})){ PD.up=null; renderPD(); } }
+async function pdUndo(){ if(await pdPost('remove')){ PD.up=null; renderPD(); } }
+async function pdKeep(slot,ref){
+  const t=PD.b.teams.find(x=>x.id===PD.team), k=slot+'|'+ref;
+  const keep=t.roster.filter(r=>r.kept).map(r=>({slot:r.slot,ref:r.ref})), had=keep.findIndex(x=>pdKey(x)===k);
+  if(had>=0) keep.splice(had,1); else keep.push({slot,ref});
+  if(await pdPost('keepers',{team:t.id,keep})) renderPD();
+}
+async function pdPublish(){
+  const B=PD.b, who=B.pool==='SB'?'Super Bowl':`${B.label} ${B.name}`;
+  if(!confirm(`Post the ${who} rosters?\n\nEveryone will see them on the site.`)) return;
+  if(!await pdPost('post')) return;
+  await load(VIEW,SEASON); renderPD(); alert(`Posted. The ${who} rosters are on the site.`);
+}
+async function pdReopen(){
+  if(!confirm('Make a correction?\n\nThe rosters on the site stay as they are until you post them again.')) return;
+  if(await pdPost('reopen')){ await load(VIEW,SEASON); PD.step=2; renderPD(); }
+}
+async function pdStartOver(){
+  if(!confirm(`Start the ${PD.b.pool==='SB'?'Super Bowl':PD.b.label} draft over?\n\nThis clears every keeper and pick entered for it, and takes the rosters off the site if they were posted.`)) return;
+  if(!await pdPost('start-over')) return;
+  await load(VIEW,SEASON); await poDraft(PD.pool);
+}
+function renderPD(){
+  const B=PD.b, modal=document.querySelector('.modal'), keepY=modal?modal.scrollTop:0;
+  const filled=B.teams.reduce((n,t)=>n+t.roster.length,0), total=B.teams.length*B.size;
+  const picked=B.teams.some(t=>t.roster.some(r=>!r.kept)), t=pdUp();
+  const pools=B.pools.length>1?`<div class="pills">${B.pools.map(x=>`<button class="pill ${x.pool===B.pool?'on':''}" onclick="poDraft('${x.pool}')">${x.label}${x.posted?' ✓':''}</button>`).join('')}</div>`:'';
+  const steps=B.max_keepers&&!B.posted?`<div class="pills"><button class="pill ${PD.step===1?'on':''}" onclick="PD.step=1;renderPD()">1. Keepers</button><button class="pill ${PD.step===2?'on':''}" onclick="PD.step=2;renderPD()">2. Picks</button></div>`:'';
+  const sched=B.schedule_known?'':`<div class="lban warn">${TRI}<span><b>The NFL hasn't listed all of this round's games yet,</b> so every NFL team is shown for now. Once it does, only teams still playing will be here.</span></div>`;
+  let body='';
+  if(PD.step===1&&!B.posted){
+    const k=B.teams.find(x=>x.id===PD.team), kept=x=>x.roster.filter(r=>r.kept).length;
+    body=`<div class="sub" style="margin:6px 0">Tap a team, then up to ${B.max_keepers} players it's keeping. A team keeping nobody needs nothing here.</div>`
+      +(picked?`<div class="lban info"><span>The draft has started, so keepers are locked. To change one, take back the picks first.</span></div>`:'')
+      +`<div class="pills">${B.teams.map(x=>`<button class="pill ${PD.team===x.id?'on':''}" onclick="PD.team=${x.id};renderPD()">${x.seed}. ${escH(x.name)}${kept(x)?` · ${kept(x)}`:''}</button>`).join('')}</div>`
+      +(k?`<div class="pdlist" style="max-height:none">${k.had.map(r=>{
+          const on=k.roster.some(x=>x.kept&&pdKey(x)===pdKey(r));
+          const no=picked?'':on?'':r.out?'NFL team is out':kept(k)>=B.max_keepers?'':k.roster.filter(x=>x.slot===r.slot).length>=B.caps[r.slot]?'spot is full':'';
+          const can=!picked&&(on||(!no&&kept(k)<B.max_keepers));
+          return `<div class="pdrow${on?' sel':can?'':' no'}" ${can?`onclick="pdKeep('${r.slot}','${r.ref}')"`:''}><span class="poschip">${r.slot}</span><span>${pdName(r)}${['RB','R'].includes(r.slot)?` <span class="team">${r.team||''}</span>`:''}</span>${r.bye?'<span class="tag-bye">first-round bye</span>':''}<span class="w">${on?'<span class="tag-kept">keeping</span>':no}</span></div>`;}).join('')}</div>`:'')
+      +`<div class="cbtns" style="margin-top:12px"><button class="go" onclick="PD.step=2;renderPD()">Keepers are in — go to picks →</button></div>`;
+  }else{
+    const first=B.order_undecided?`<div class="lban warn">${TRI}<span>These teams are level on everything. Choose who picks first under <b>Needs your attention</b> in the commissioner tab, then enter the draft.</span></div>`:'';
+    const clock=B.posted?`<div class="cclear">✓ Posted — everyone can see these rosters</div>`
+      :t?`<div class="pdup"><div class="a">Round ${t.roster.filter(r=>!r.kept).length+1}${PD.up&&PD.up!==B.up?' · out of order':''}</div><div class="b">${escH(t.name)} is picking</div><div class="c">Needs ${pdNeeds(t)}</div></div>`
+      :`<div class="cclear">✓ Every roster is full</div>`;
+    const search=B.posted||!t?'':`<input id="pdq" class="searchbox" placeholder="Player or NFL team, e.g. Kelce or KC" value="${escH(PD.q)}" autocomplete="off" oninput="pdFilter(this.value)" onkeydown="if(event.key==='Enter'&&PD.top)pdPick(PD.top.slot,PD.top.ref)">`
+      +`<div class="pills" style="margin:2px 0 8px">${['',...PPOS].map(x=>`<button class="pill ${PD.pos===x?'on':''}" onclick="PD.pos='${x}';renderPD()">${x||'All'}</button>`).join('')}</div>`
+      +`<div class="pdlist" id="pdl">${pdList()}</div>`;
+    const cards=B.teams.map(x=>{ const left=[...x.roster];
+      return `<div class="pdt${!B.posted&&t&&x.id===t.id?' up':''}" ${B.posted||x.roster.length>=B.size?'':`onclick="PD.up=${x.id};renderPD()"`}><div class="h"><span>${B.pool==='SB'?'':`<span class="seed">${x.seed}</span>`}${escH(x.name)}</span><span class="sub">${x.roster.length}/${B.size}</span></div>`
+        +PSLOTS.map(s=>{ const i=left.findIndex(r=>r.slot===s), r=i<0?null:left.splice(i,1)[0];
+          return `<div class="l"><span class="p">${s}</span>${r?`<span class="q">${pdName(r)}</span>${r.kept?'<span class="tag-kept">kept</span>':B.posted?'':`<button class="pdx" title="take this pick back" aria-label="Take back ${escH(r.name)}" onclick="pdRemove(event,${r.id})">×</button>`}`:'<span class="sub">—</span>'}</div>`; }).join('')+`</div>`; }).join('');
+    body=first+clock+search
+      +`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:11px"><span class="sub">${filled} of ${total} spots filled</span><span style="flex:1"></span>`
+      +(B.posted?`<button class="btn" onclick="pdReopen()">Make a correction</button>`
+        :`${picked?'<button class="btn" onclick="pdUndo()">Undo last pick</button>':''}<button class="go" ${filled<total?'disabled style="opacity:.45;cursor:not-allowed"':''} onclick="pdPublish()">Post ${B.pool==='SB'?'Super Bowl':B.label} rosters</button>`)+`</div>`
+      +(B.posted||!t?'':`<div class="sub" style="margin-top:10px">Tap a team to pick for it out of order.</div>`)
+      +`<div class="pdteams">${cards}</div>`;
+  }
+  openM(`<h3>🏈 ${B.name} draft <span class="sub">· commissioner only</span></h3>${pools}${steps}${sched}${body}
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px"><button class="chip" onclick="commishModal();renderCommish()">← Back to Commissioner</button>${filled?`<button class="chip" style="border-color:var(--bad);color:var(--bad)" onclick="pdStartOver()">Start over</button>`:''}</div>`);
+  if(modal) modal.scrollTop=keepY;
+}
+/* ---- A playoff move: drop one, add one at the same position. */
+let PM={team:null,out:null,inn:null,q:''};
+async function poMove(pool){
+  const open=STATE.playoffs.pools.filter(x=>x.posted);
+  PD={...PD,pool:pool||open[0].pool,busy:false}; PM={team:null,out:null,inn:null,q:''};
+  if(await pdPost('board')) renderPM();
+}
+function pmFilter(v){ PM.q=v; $('pml').innerHTML=pmList(); }
+function pmList(){
+  const owner={}; PD.b.teams.forEach(o=>o.now.forEach(r=>owner[pdKey(r)]=o.name));
+  const found=pdFind(PD.b.assets,PM.q,PM.out.slot), shown=found.slice(0,40);
+  return shown.map(x=>{ const own=owner[pdKey(x)];
+    return `<div class="pdrow${own?' taken no':''}${PM.inn&&PM.inn.ref===x.ref?' sel':''}" ${own?'':`onclick="PM.inn=PD.b.assets.find(a=>a.slot==='${x.slot}'&&a.ref==='${x.ref}');renderPM()"`}><span class="n">${pdName(x)}${['RB','R'].includes(x.slot)?` <span class="team">${x.team||''}</span>`:''}</span>${x.bye?'<span class="tag-bye">first-round bye</span>':''}<span class="w">${own?escH(own):''}</span></div>`; }).join('')
+    +(found.length>40?`<div class="sub" style="padding:7px 10px">${found.length-40} more — keep typing</div>`:'')||'<div class="sub" style="padding:12px">No one matches.</div>';
+}
+function renderPM(){
+  const B=PD.b, t=B.teams.find(x=>x.id===PM.team), modal=document.querySelector('.modal'), y=modal?modal.scrollTop:0;
+  const open=STATE.playoffs.pools.filter(x=>x.posted), f=t?STATE.fees[t.id]:null;
+  const cost=f?(f.free_left>0?`Uses a free move (${f.free_left} left).`:'Costs $2.'):'';
+  openM(`<h3>⇄ Playoff transaction <span class="sub">· ${B.name}</span></h3>
+    ${open.length>1?`<div class="pills">${open.map(x=>`<button class="pill ${x.pool===B.pool?'on':''}" onclick="poMove('${x.pool}')">${x.label}</button>`).join('')}</div>`:''}
+    <div class="csec">Team</div><div class="pills">${B.teams.map(x=>`<button class="pill ${x.id===PM.team?'on':''}" onclick="PM={team:${x.id},out:null,inn:null,q:''};renderPM()">${escH(x.name)}</button>`).join('')}</div>
+    ${t?`<div class="csec">Drop</div><div class="pdlist" style="max-height:none">${t.now.map(r=>`<div class="pdrow${PM.out&&pdKey(PM.out)===pdKey(r)?' sel':''}" onclick="PM.out=PD.b.teams.find(x=>x.id===PM.team).now.find(a=>a.slot==='${r.slot}'&&a.ref==='${r.ref}');PM.inn=null;PM.q='';renderPM()"><span class="poschip">${r.slot}</span><span>${pdName(r)}${['RB','R'].includes(r.slot)?` <span class="team">${r.team||''}</span>`:''}</span></div>`).join('')}</div>`:''}
+    ${PM.out?`<div class="csec">Add a ${PM.out.slot}</div><input class="searchbox" placeholder="Player or NFL team" value="${escH(PM.q)}" autocomplete="off" oninput="pmFilter(this.value)"><div class="pdlist" id="pml">${pmList()}</div>`:''}
+    ${PM.inn?`<div class="pdup"><div class="a">${escH(t.name)}</div><div class="b" style="font-size:15px">${escH(PM.out.name)} → ${escH(PM.inn.name)}</div><div class="c">${cost}</div></div><div class="cbtns"><button class="go" onclick="pmSave()">Make this move</button></div>`:''}
+    <div style="margin-top:16px"><button class="chip" onclick="commishModal();renderCommish()">← Back to Commissioner</button></div>`);
+  if(modal) modal.scrollTop=y;
+}
+async function pmSave(agreed){
+  if(PD.busy) return; PD.busy=true;
+  let r,j; try{
+    r=await fetch('/api/admin/playoffs/move',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({passcode:commishPC(),pool:PD.pool,team:PM.team,slot:PM.out.slot,out:PM.out.ref,in:PM.inn.ref,agreed:!!agreed})});
+    j=await r.json().catch(()=>({}));
+  }catch(e){ alert('⚠ No answer from the site — check your connection, then try again.'); return; }
+  finally{ PD.busy=false; }
+  if(!r.ok){
+    if(j.started){ if(confirm(`${j.error}.\n\nWas this move agreed before kickoff? Press OK to enter it anyway.`)) return pmSave(true); return; }
+    alert('⚠ '+(j.error||'error')); return; }
+  await load(VIEW,SEASON); commishModal(); renderCommish();
+  alert('Done — '+(j.fee_cents?`$${(j.fee_cents/100).toFixed(0)} fee.`:`free move, ${j.free_left} left.`));
+}
 async function decideTie(week,home,away,winner){
   const j=await apost('/api/admin/tiebreak',{season:SEASON,week,home,away,winner}); if(!j)return;
   await load(VIEW,SEASON); commishModal(); renderCommish();
 }
 /* Plain-English result: what happened to which week, not internal labels. */
 async function runCurrent(){ const j=await apost('/api/admin/run-current',{}); if(!j)return;
-  const wk=a=>a.length>1?`Weeks ${a.join(', ')} are`:`Week ${a[0]} is`;
+  const wk=a=>a.length>1?`${a.map(wkName).join(', ')} are`:`${wkName(a[0])} is`;
   const p=[], done=j.scored_weeks||[], going=j.live_weeks||[];
-  if(done.length) p.push(`${wk(done)} final. Every game is in, so the results and the elimination are set.`);
+  if(done.length) p.push(`${wk(done)} final. Every game is in, so the results are set.`);
   if(going.length) p.push(`${wk(going)} up to date. Some games are still to be played, so scores will keep filling in as they finish.`);
   if(j.note) p.push(j.note);
   alert(p.join('\n\n')||'Nothing to update right now.'); load(VIEW, SEASON); }
