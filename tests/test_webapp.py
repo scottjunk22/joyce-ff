@@ -505,3 +505,36 @@ def test_a_weekly_high_score_shows_on_the_card_and_goes_against_the_account(clie
     assert (acct["high_score_cents"], acct["net_cents"]) == (1000, acct["balance_cents"] - 1000)
     money = client.post("/api/admin/money", json={"passcode": "commish"}).get_json()
     assert money["high_totals"][0] == {"team": "OT Blitz", "cents": 1000}
+
+
+def test_the_entry_fee_reminder_shows_until_it_is_paid(client, monkeypatch):
+    """"$80 due" in the standings and a notice in Set Lineup: entry fee only,
+    never the commissioner's own team, and not in Week 1 (2026-12-31)."""
+    from joyce_ff.league import progress, repo
+    week = {"n": 2}
+    monkeypatch.setattr(progress, "lineup_week", lambda *a, **k: week["n"])
+    conn = schema.connect(client.dbpath)
+    sid = conn.execute("SELECT id FROM seasons ORDER BY id DESC LIMIT 1").fetchone()["id"]
+    due = lambda: repo.entry_due_cents(conn, client.otb)
+    assert due() == 8000
+    assert client.get(f"/api/team/{client.otb}/detail").get_json()["fees"]["entry_due_cents"] == 8000
+    week["n"] = 1
+    assert due() == 0
+    week["n"] = 2
+    repo.record_payment(conn, sid, client.otb, 5000)
+    assert due() == 3000
+    repo.record_payment(conn, sid, client.otb, 3000)
+    conn.execute("INSERT INTO transactions(season_id,team_id,ff_week,type,position,out_asset_kind,out_asset_ref,"
+                 "in_asset_kind,in_asset_ref,fee_cents,created_at) VALUES (?,?,2,'TRADE','RB','PLAYER','a',"
+                 "'PLAYER','b',5000,'t')", (sid, client.otb))
+    conn.commit()
+    assert due() == 0                                       # $50 in move fees is not a reminder
+    other = conn.execute("SELECT id FROM teams WHERE season_id=? AND id<>? AND name<>'Mooners' LIMIT 1",
+                         (sid, client.otb)).fetchone()["id"]
+    assert repo.entry_due_cents(conn, other) == 8000
+    dad = conn.execute("SELECT id FROM teams WHERE season_id=? AND name='Mooners'", (sid,)).fetchone()["id"]
+    assert repo.entry_due_cents(conn, dad) == 0
+    conn.execute("INSERT INTO seasons(year,label,current_ff_week,ff_start_nfl_week) VALUES (2099,'next',1,3)")
+    assert repo.entry_due_cents(conn, other) == 0           # last season's books are closed
+    conn.rollback()
+    conn.close()

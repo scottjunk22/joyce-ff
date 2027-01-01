@@ -17,6 +17,7 @@ UNIT_POS = {"QB", "K", "DEF/ST", "C"}
 POS_TO_NFL = {"RB": ("RB",), "R": ("WR", "TE")}   # R = WR + TE
 FEE_CENTS = 200          # per transaction, once the free ones are used up
 ENTRY_FEE_CENTS = 8000   # $80 season entry fee, owed by every team
+ENTRY_DUE_EXEMPT = {"mooners"}   # the commissioner's own team: never reminded
 FREE_TRADES = 5          # trades + opens combined that are free (in the entry fee)
 CLOSING_WEEK = 15        # last regular-season week: moves close early (_closing_week_check)
 
@@ -1204,6 +1205,22 @@ def fee_balance_cents(conn, team_id) -> dict:
     return {"entry_fee_cents": ENTRY_FEE_CENTS, "tx_fee_cents": tx_fees,
             "owed_cents": owed, "paid_cents": paid, "balance_cents": owed - paid,
             "free_used": min(used, FREE_TRADES), "free_left": max(0, FREE_TRADES - used)}
+
+
+def entry_due_cents(conn, team_id) -> int:
+    """What's still missing of this team's ENTRY FEE, for the "$80 due" tag and
+    the notice in Set Lineup and Trade/Open (Scott, 2026-12-31: an announcement
+    naming them had slipped below the fold). Payments count toward the entry fee
+    first; owing only move fees is not a reminder. 0 for the commissioner's own
+    team, for a past season, and in Week 1, when most fees are still coming in."""
+    from . import progress
+    row = conn.execute("SELECT name, season_id FROM teams WHERE id=?", (team_id,)).fetchone()
+    newest = conn.execute("SELECT id FROM seasons ORDER BY year DESC LIMIT 1").fetchone()
+    if (not row or row["season_id"] != newest["id"]
+            or row["name"].strip().lower() in ENTRY_DUE_EXEMPT
+            or progress.lineup_week(conn, row["season_id"]) < 2):
+        return 0
+    return max(0, ENTRY_FEE_CENTS - fee_balance_cents(conn, team_id)["paid_cents"])
 
 
 def record_payment(conn, season_id, team_id, amount_cents, note=None, actor=None) -> None:

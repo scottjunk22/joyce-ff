@@ -51,6 +51,8 @@
  .lflag{cursor:pointer;text-decoration:underline dotted}
  .earlyban{margin:0 0 10px}.elink{color:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
  .cnote{font-size:11px;color:var(--dim);padding:4px 10px}
+ .duetag{font-size:10.5px;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 55%,var(--line));
+   border-radius:999px;padding:0 6px;margin-left:1px;white-space:nowrap;font-weight:600}
  .hstag{font-size:10px;color:var(--good);border:1px solid color-mix(in srgb,var(--good) 55%,var(--line));
    border-radius:999px;padding:0 6px;margin-left:6px;white-space:nowrap;font-weight:700}
  .xconf{font-size:10px;color:var(--dim);margin-left:5px;font-weight:600}
@@ -253,6 +255,7 @@
     PF/PA moves under Conf PF there, level with the buttons (Scott, 2026-12-31). */
  @media(max-width:1100px){
    th.allpts,td.allpts{display:none} .under{display:block}
+   .leagues td:nth-child(2){white-space:normal} .leagues .tname,.leagues .chip{white-space:nowrap}  /* a tag drops below a long name */
  }
  @media(max-width:940px){.leagues .acts{display:flex;margin:5px 0 1px 0}}
  /* mobile */
@@ -542,9 +545,18 @@ function renderByes(){
     ? `On bye this week: ${bs.map(t=>`<span class="bt">${t}</span>`).join(' ')}`
     : `<span class="sub">No NFL teams on bye this week.</span>`;
 }
+/* The entry fee, until the commissioner records it (Scott, 2026-12-31): a tag
+   in the standings, and a notice where that manager sets his lineup or makes a
+   move. The server decides who (repo.entry_due_cents). */
+const dueAmt=c=>`$${(c/100).toFixed(c%100?2:0)}`;
+function dueTag(id){ const c=((STATE.fees||{})[id]||{}).entry_due_cents||0;
+  return c?` <span class="duetag" title="entry fee not received">${dueAmt(c)} due</span>`:''; }
+function dueNotice(f){ const c=(f||{}).entry_due_cents||0; if(!c) return '';
+  return `<div class="lban warn">${TRI}<span><b>${c>=f.entry_fee_cents?`Your ${dueAmt(c)} entry fee hasn't been received.`
+    :`${dueAmt(c)} of your ${dueAmt(f.entry_fee_cents)} entry fee hasn't been received.`}</b> Please pay the Commissioner.</span></div>`; }
 function teamRow(t){
   return `<tr class="${t.playoffs?'playoff':''}"><td>${t.seed}</td>
-    <td><span class="tname" onclick="roster(${t.team_id})">${t.name}</span>${crown(t.team_id)}
+    <td><span class="tname" onclick="roster(${t.team_id})">${t.name}</span>${crown(t.team_id)}${dueTag(t.team_id)}
     <span class="acts"><span class="chip" onclick="event.stopPropagation();lineupModal(${t.team_id})">Lineup</span>
     <span class="chip" onclick="event.stopPropagation();txModal(${t.team_id})">Trade/Open</span></span></td>
     <td>${t.wins}-${t.losses}</td><td>${t.conf_wins}-${t.conf_losses}</td>
@@ -829,7 +841,7 @@ async function lineupModal(id, wk){
   let wkOpts='';for(let w=LW;w>=1;w--)wkOpts+=`<option value="${w}" ${w===wk?'selected':''}>${w}</option>`;
   openM(`<h3>${d.name} — Set Lineup</h3>
     <div style="margin:2px 0 8px"><label class="sub">Week <select id="luwk" onchange="luSwitchWeek(${id},+this.value,this)">${wkOpts}</select></label> <span class="sub">· earlier weeks are view only (the commissioner can change them)</span></div>
-    ${banner}${waitBan}
+    ${dueNotice(d.fees)}${banner}${waitBan}
     <div id="luRows" style="margin-top:10px"></div><div class="lnote" id="luNote"></div><div class="explain" id="luHint"></div>
     <div id="luPrompt"></div>
     <div class="pass"><span>PIN:</span><input type="password" id="lpc" inputmode="numeric" placeholder="4-6 digits"><button class="go" id="luGo" onclick="submitLineup()">Submit lineup</button></div>`);
@@ -989,7 +1001,7 @@ async function submitLineup(){ const starters=[...LU.sel].map(k=>{const j=k.inde
 let TX={};
 async function txModal(id){
   const d=await (await fetch(`/api/team/${id}/detail?week=${LW}&season=${SEASON}`)).json();   // byes for the week being acted on
-  TX={team:id,teamName:d.name,roster:d.roster,closing:d.closing_week||null,out:null,outPos:null,outName:'',outBye:false,openWeek:null,
+  TX={team:id,teamName:d.name,roster:d.roster,closing:d.closing_week||null,fees:d.fees,out:null,outPos:null,outName:'',outBye:false,openWeek:null,
       in:null,inName:'',mode:'trade',avail:[],filter:'',step:'build',pc:''};
   openM('<div id="txbody"></div>'); renderTxBuild();
 }
@@ -1055,7 +1067,7 @@ function renderTxBuild(){ if(TX.step==='review')return renderTxReview();
     : `<div class="lban warn">${TRI}<span><b>Trades and Opens close ${cw.when}.</b> Until then, a player whose game has started can't be traded away, and one picked up after his game started can only replace a player on your bench.</span></div>`;
   const hint=TX.out?(TX.outBye?`<div class="txhint">💡 ${TX.outName} is on bye in <b>Week ${TX.openWeek}</b> — most managers <b>Open</b> (rent) a bye player rather than Trade him away. An Open here is for Week ${TX.openWeek}.</div>`:`<div class="sub" style="margin-top:8px">Open is unavailable — ${TX.outName} isn't on bye ${(TX.roster.some(x=>x.bye_week&&x.bye_week!==LW))?'this week or next':'this week'}, so only Trade applies.</div>`):'';
   $('txbody').innerHTML=`<h3>${TX.teamName} — Move a player</h3>
-    ${TX.err?`<div class="txerr" id="txerr">⚠ ${TX.err}</div>`:''}${closing}
+    ${TX.err?`<div class="txerr" id="txerr">⚠ ${TX.err}</div>`:''}${dueNotice(TX.fees)}${closing}
     <div class="txseg">
       <div class="txmode t ${TX.mode==='trade'?'on':''}" onclick="txSetMode('trade')"><div class="t1">⇄ Trade</div><div class="t2">permanent · can't undo</div></div>
       <div class="txmode o ${TX.mode==='open'?'on':''} ${openOk?'':'dis'}" onclick="txSetMode('open')"><div class="t1">＋ Open</div><div class="t2">${TX.out?(TX.outBye?'1-week rental · Week '+TX.openWeek:'bye players only'):'1-week rental'}</div></div>

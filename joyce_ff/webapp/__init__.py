@@ -575,6 +575,7 @@ def create_app(db_path: str | None = None) -> Flask:
         Weeks 5-15, commissioner 2026-10-22) — netted. `highs` is
         st.weekly_high_scores, passed in when many accounts are built at once."""
         a = repo.fee_balance_cents(conn, team_id)
+        a["entry_due_cents"] = repo.entry_due_cents(conn, team_id)
         highs = st.weekly_high_scores(conn, sid) if highs is None else highs
         a["pool_cents"] = st.team_winnings_cents(conn, sid, team_id)
         a["high_scores"] = st.team_high_scores(highs, team_id)
